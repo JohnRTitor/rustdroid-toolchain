@@ -64,7 +64,10 @@ in
     enable = true;
     platforms.version = [ "37" ];
     buildTools.version = [ "37.0.0" ];
-    ndk.enable = true;
+    ndk = {
+      enable = true;
+      version = [ "28.2.13676358" ];
+    };
     emulator.enable = false;
     systemImages.enable = false;
     sources.enable = false;
