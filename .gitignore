@@ -16,6 +16,7 @@ result
 result-*
 .direnv/
 .devenv/
+local.properties
 
 # OS / editor noise
 .DS_Store

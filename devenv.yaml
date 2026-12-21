@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://devenv.sh/devenv.schema.json
 inputs:
   nixpkgs:
-    url: github:cachix/devenv-nixpkgs/rolling
+    url: https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst
 
 # Required for Android SDK/NDK packages.
 allow_unfree: true

@@ -53,7 +53,6 @@ let
     runScript = "bash";
   };
 
-  ndkVersion = "27.2.12479018";
   androidSdk = config.env.ANDROID_HOME or "";
 in
 {
@@ -63,15 +62,15 @@ in
 
   android = {
     enable = true;
-    platforms.version = [ "35" ];
-    buildTools.version = [ "35.0.0" ];
-    ndk = {
-      enable = true;
-      version = [ ndkVersion ];
-    };
+    platforms.version = [ "37" ];
+    buildTools.version = [ "37.0.0" ];
+    ndk.enable = true;
     emulator.enable = false;
     systemImages.enable = false;
     sources.enable = false;
+    extraLicenses = [
+      "android-sdk-preview-license"
+    ];
   };
 
   packages = with pkgs; [
