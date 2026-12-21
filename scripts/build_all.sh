@@ -12,7 +12,7 @@
 #   and Android NDK (r27+; set ANDROID_NDK_ROOT). Optional: sccache.
 #
 # NixOS users:
-#   Run inside `nix develop` (flake.nix uses mkShellNoCC + hardeningDisable and
+#   Run inside `devenv shell` (devenv.nix uses stdenvNoCC + hardeningDisable and
 #   provides `rustdroid-xpy-fhs` so upstream/rust's x.py stage0 runs cleanly).
 #   Ensure TMPDIR points to a disk-backed directory (default: ./build/tmp).
 #

@@ -80,15 +80,17 @@ The `bin/rustdroid-sh-env` wrapper in `shell_utils_aarch64` sets these automatic
 
 Every component script (`scripts/build_<component>.sh`) accepts `--target`, `--api-level`, `--work-dir`, `--output-dir`, `--formats`, and `--jobs`.
 
-### NixOS / `flake.nix`
+### NixOS / `devenv`
 
-`flake.nix` handles five NixOS-specific cross-compilation gotchas automatically:
+`devenv.nix` (paired with `devenv.yaml`) handles five NixOS-specific cross-compilation gotchas automatically and provides helper scripts (`check-deps`, `test-tools`, `verify`, `build-all`, `build-git`, `build-shell-utils`, `build-curl`):
 
-1. **`rust-lang/rust` stage0 loader:** `x.py` downloads prebuilt stage0 binaries linked against `/lib64/ld-linux-x86-64.so.2`. Enter the shell with `nix develop`, and `scripts/build_rust_toolchain.sh` automatically re-execs inside the provided `rustdroid-xpy-fhs` (`pkgs.buildFHSEnv`) wrapper (or enable `nix-ld`).
-2. **Clean cross-compile environment:** Uses `pkgs.mkShellNoCC` with `hardeningDisable = [ "all" ]` and scrubs `NIX_CFLAGS_COMPILE`/`NIX_LDFLAGS` so host flags never leak into Bionic builds.
+1. **`rust-lang/rust` stage0 loader:** `x.py` downloads prebuilt stage0 binaries linked against `/lib64/ld-linux-x86-64.so.2`. Enter the shell with `devenv shell` (or `direnv allow`), and `scripts/build_rust_toolchain.sh` automatically re-execs inside the provided `rustdroid-xpy-fhs` (`pkgs.buildFHSEnv`) wrapper (or enable `nix-ld`).
+2. **Clean cross-compile environment:** Uses `stdenv = pkgs.stdenvNoCC` with `hardeningDisable = [ "all" ]` and scrubs `NIX_CFLAGS_COMPILE`/`NIX_LDFLAGS` so host flags never leak into Bionic builds.
 3. **Read-only `/nix/store` NDK:** Build scripts never modify `$ANDROID_NDK_ROOT`; compiler wrappers and staging files live strictly under `$WORK_DIR`.
 4. **Shebangs:** All scripts use `#!/usr/bin/env bash` and export `CONFIG_SHELL="$(command -v bash)"`.
 5. **Host build tools & `TMPDIR`:** `cmake` and `ninja` are provided purely as host build dependencies (Ninja is *not* packaged for Android). `TMPDIR` defaults to `$PWD/build/tmp` so large LLVM/Rust builds stay off small RAM-backed `tmpfs` mounts.
+
+Run `devenv test` to execute `bash -n`, Python syntax checks, and the unit test suite.
 
 ---
 

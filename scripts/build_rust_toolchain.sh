@@ -3,7 +3,7 @@
 # rust-analyzer) from upstream/rust using x.py and Android NDK.
 #
 # On NixOS: x.py downloads prebuilt stage0 binaries linked against
-# /lib64/ld-linux-x86-64.so.2. If `rustdroid-xpy-fhs` (from flake.nix) is on
+# /lib64/ld-linux-x86-64.so.2. If `rustdroid-xpy-fhs` (from devenv.nix) is on
 # PATH and we are not already inside it, this script re-execs itself inside
 # `rustdroid-xpy-fhs` automatically.
 #
@@ -51,7 +51,7 @@ if [ ! -e /lib64/ld-linux-x86-64.so.2 ] && [ "${IN_RUSTDROID_FHS:-0}" != "1" ]; 
         exec env IN_RUSTDROID_FHS=1 rustdroid-xpy-fhs -c "$(printf '%q ' "$0" "$@")"
     else
         log_warn "No /lib64/ld-linux-x86-64.so.2 found and rustdroid-xpy-fhs not on PATH."
-        log_warn "Enable nix-ld or run inside: nix develop (see flake.nix / README.md)."
+        log_warn "Enable nix-ld or run inside: devenv shell (see devenv.nix / README.md)."
     fi
 fi
 

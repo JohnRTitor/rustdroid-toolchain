@@ -38,7 +38,8 @@ on:
       - "configs/**"
       - "scripts/**"
       - "tests/**"
-      - "flake.nix"
+      - "devenv.nix"
+      - "devenv.yaml"
       - "upstream/**"
   workflow_call:
     inputs:
