@@ -3,7 +3,7 @@ name: Build & Release Toolchain
 # 100% source-built aarch64-linux-android (API 24+) toolchain pipeline.
 # Builds modular components in parallel matrix jobs, verifies archive safety,
 # AArch64 Bionic ELFs, RUNPATH, manifest schema, and SHA256SUMS, and publishes
-# clean GitHub Releases (both .zip and .tar.zst) consumable by RustDroid.
+# clean GitHub Releases (.tar.xz) consumable by RustDroid.
 
 on:
   workflow_dispatch:
@@ -23,9 +23,9 @@ on:
         default: "all"
         type: string
       formats:
-        description: "Comma-separated archive formats."
+        description: "Archive format (tar.xz)."
         required: false
-        default: "zip,tar.zst"
+        default: "tar.xz"
         type: string
   push:
     tags:
@@ -57,7 +57,7 @@ on:
       formats:
         required: false
         type: string
-        default: "zip,tar.zst"
+        default: "tar.xz"
 
 permissions:
   contents: read
@@ -149,7 +149,7 @@ jobs:
               should_publish = "true" if os.environ.get("INPUT_PUBLISH") == "true" else "false"
 
           formats = os.environ.get("INPUT_FORMATS", "").strip() or ",".join(
-              data["toolchain"].get("default_formats", ["zip", "tar.zst"])
+              data["toolchain"].get("default_formats", ["tar.xz"])
           )
 
           raw_comps = os.environ.get("INPUT_COMPONENTS", "all").strip() or "all"
@@ -268,7 +268,7 @@ jobs:
             autoconf automake libtool gettext pkg-config \
             binutils file patchelf python3 perl \
             cmake ninja-build make \
-            unzip zip xz-utils bzip2 zstd curl
+            xz-utils bzip2 curl
 
       - name: Cache Android NDK
         id: cache-ndk
@@ -331,7 +331,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends binutils patchelf python3 unzip zstd
+          sudo apt-get install -y --no-install-recommends binutils patchelf python3 xz-utils
 
       - name: Download all component archives
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -375,7 +375,7 @@ jobs:
               "",
               f"- **Target:** `{manifest['target']}` (Android API {manifest['api_level']}+)",
               f"- **Build mode:** `{manifest.get('build_mode', 'source')}` (100% from pinned `upstream/` submodules)",
-              "- **Formats:** `.zip` and `.tar.zst` (verified via `SHA256SUMS`)",
+              "- **Format:** `.tar.xz` (maximum compression, verified via `SHA256SUMS`)",
               "",
               "| Component | Version | Archive | Size | SHA-256 |",
               "| --- | --- | --- | ---: | --- |",
@@ -437,7 +437,6 @@ jobs:
             flags+=(--prerelease)
           fi
           gh release create "${TAG}" "${flags[@]}" \
-            "${RELEASE_DIR}"/*.zip \
-            "${RELEASE_DIR}"/*.tar.zst \
+            "${RELEASE_DIR}"/*.tar.xz \
             "${RELEASE_DIR}/toolchain-release.json" \
             "${RELEASE_DIR}/SHA256SUMS"

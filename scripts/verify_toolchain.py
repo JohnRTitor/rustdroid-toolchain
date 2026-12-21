@@ -5,8 +5,7 @@ Checks:
   1. toolchain-release.json schema (required snake_case keys, types, deps).
   2. SHA256SUMS matches every listed archive AND every manifest digest/size.
   3. Archive safety:
-     - valid .zip (no '..' traversal, no leading '/', no escaping absolute symlinks)
-     - valid .tar.zst (if present; same path & symlink safety checks)
+     - valid .tar.xz (no '..' traversal, no leading '/', no escaping absolute symlinks/hardlinks)
   4. Essential binaries declared in versions.toml exist in each archive.
   5. ELF verification (when extracted):
      - AArch64 architecture (e_machine == 183)
@@ -19,18 +18,15 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import io
 import json
 import pathlib
 import re
 import shutil
-import stat
 import subprocess
 import sys
 import tarfile
 import tempfile
 import tomllib
-import zipfile
 from typing import Any
 
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -83,9 +79,55 @@ def normalize_entry_name(name: str) -> str:
     return name.rstrip("/")
 
 
-def is_zip_symlink(info: zipfile.ZipInfo) -> bool:
-    mode = (info.external_attr >> 16) & 0o170000
-    return mode == stat.S_IFLNK
+def validate_tar_xz_archive(
+    archive_path: pathlib.Path,
+    essential_bins: list[str],
+) -> list[str]:
+    errors: list[str] = []
+    present: set[str] = set()
+    try:
+        with tarfile.open(archive_path, mode="r:xz") as tf:
+            for member in tf:
+                if not is_safe_archive_path(member.name):
+                    errors.append(f"{archive_path.name}: unsafe tar entry path {member.name!r}")
+                    continue
+                if member.issym() or member.islnk():
+                    if member.linkname.startswith("/"):
+                        errors.append(
+                            f"{archive_path.name}: absolute link {member.name!r} -> {member.linkname!r}"
+                        )
+                norm = normalize_entry_name(member.name)
+                if norm:
+                    present.add(norm)
+    except (tarfile.TarError, OSError, EOFError) as exc:
+        return [f"{archive_path.name}: invalid tar.xz archive ({exc})"]
+
+    for req in essential_bins:
+        if req not in present:
+            errors.append(f"{archive_path.name}: missing essential binary {req!r}")
+    return errors
+
+
+def extract_tar_xz_safely(archive_path: pathlib.Path, dest: pathlib.Path) -> None:
+    with tarfile.open(archive_path, mode="r:xz") as tf:
+        for member in tf:
+            if not is_safe_archive_path(member.name):
+                continue
+            if not (member.isreg() or member.isdir()):
+                continue
+            rel = normalize_entry_name(member.name)
+            if not rel:
+                continue
+            target = dest / rel
+            if member.isdir():
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                src = tf.extractfile(member)
+                if src is not None:
+                    with src, target.open("wb") as out:
+                        shutil.copyfileobj(src, out)
+                    target.chmod(member.mode & 0o777)
 
 
 def validate_manifest_schema(manifest: dict[str, Any]) -> list[str]:
@@ -164,85 +206,6 @@ def parse_checksums(path: pathlib.Path) -> tuple[dict[str, str], list[str]]:
             continue
         digests[parts[1]] = parts[0]
     return digests, errors
-
-
-def validate_zip_archive(
-    archive_path: pathlib.Path,
-    essential_bins: list[str],
-) -> list[str]:
-    errors: list[str] = []
-    try:
-        zf = zipfile.ZipFile(archive_path, "r")
-    except zipfile.BadZipFile as exc:
-        return [f"{archive_path.name}: invalid zip file ({exc})"]
-
-    with zf:
-        bad = zf.testzip()
-        if bad is not None:
-            errors.append(f"{archive_path.name}: corrupt zip member {bad!r}")
-
-        present: set[str] = set()
-        for info in zf.infolist():
-            name = info.filename
-            if not is_safe_archive_path(name):
-                errors.append(f"{archive_path.name}: unsafe zip entry path {name!r}")
-                continue
-            norm = normalize_entry_name(name)
-            if norm:
-                present.add(norm)
-            if is_zip_symlink(info):
-                link_target = zf.read(info).decode("utf-8", errors="replace")
-                if link_target.startswith("/"):
-                    errors.append(
-                        f"{archive_path.name}: absolute symlink {name!r} -> {link_target!r}"
-                    )
-
-        for req in essential_bins:
-            if req not in present:
-                errors.append(f"{archive_path.name}: missing essential binary {req!r}")
-
-    return errors
-
-
-def validate_tar_zst_archive(
-    archive_path: pathlib.Path,
-    essential_bins: list[str],
-) -> list[str]:
-    if not shutil.which("zstd"):
-        return []
-    errors: list[str] = []
-    proc = subprocess.Popen(
-        ["zstd", "-dc", str(archive_path)],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    assert proc.stdout is not None
-    present: set[str] = set()
-    try:
-        with tarfile.open(fileobj=proc.stdout, mode="r|") as tf:
-            for member in tf:
-                if not is_safe_archive_path(member.name):
-                    errors.append(f"{archive_path.name}: unsafe tar entry path {member.name!r}")
-                    continue
-                if member.issym() or member.islnk():
-                    if member.linkname.startswith("/"):
-                        errors.append(
-                            f"{archive_path.name}: absolute link {member.name!r} -> {member.linkname!r}"
-                        )
-                norm = normalize_entry_name(member.name)
-                if norm:
-                    present.add(norm)
-    except tarfile.TarError as exc:
-        errors.append(f"{archive_path.name}: invalid tar stream ({exc})")
-    stderr_out = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
-    rc = proc.wait()
-    if rc != 0:
-        errors.append(f"{archive_path.name}: zstd decompression failed (rc={rc}): {stderr_out.strip()}")
-
-    for req in essential_bins:
-        if req not in present:
-            errors.append(f"{archive_path.name}: missing essential binary {req!r}")
-    return errors
 
 
 def expected_rpath_for(rel_path: str) -> str:
@@ -369,19 +332,19 @@ def verify_release_dir(
             errors.append(f"{fname}: SHA256SUMS mismatch (listed={checksum_map.get(fname)!r}, actual={actual_sha})")
 
         essentials = essential_by_id.get(aid, [])
-        if fname.endswith(".zip"):
-            errors.extend(validate_zip_archive(fpath, essentials))
-        elif fname.endswith(".tar.zst"):
-            errors.extend(validate_tar_zst_archive(fpath, essentials))
+        if fname.endswith(".tar.xz"):
+            errors.extend(validate_tar_xz_archive(fpath, essentials))
+        else:
+            errors.append(f"{fname}: unsupported archive format (expected .tar.xz)")
 
-        if check_elfs and fname.endswith(".zip") and zipfile.is_zipfile(fpath):
-            with tempfile.TemporaryDirectory(prefix="rd-verify-") as tmpdir:
-                tmp_path = pathlib.Path(tmpdir)
-                with zipfile.ZipFile(fpath, "r") as zf:
-                    for info in zf.infolist():
-                        if is_safe_archive_path(info.filename) and not is_zip_symlink(info):
-                            zf.extract(info, tmp_path)
-                errors.extend(audit_extracted_elfs(tmp_path, fname))
+        if check_elfs and fname.endswith(".tar.xz"):
+            try:
+                with tempfile.TemporaryDirectory(prefix="rd-verify-") as tmpdir:
+                    tmp_path = pathlib.Path(tmpdir)
+                    extract_tar_xz_safely(fpath, tmp_path)
+                    errors.extend(audit_extracted_elfs(tmp_path, fname))
+            except (tarfile.TarError, OSError, EOFError) as exc:
+                errors.append(f"{fname}: failed to extract for ELF audit ({exc})")
 
         for fmt, meta in (asset.get("alternate_formats") or {}).items():
             afname = meta.get("filename", "")
@@ -397,8 +360,8 @@ def verify_release_dir(
                 errors.append(f"{afname}: sha256 mismatch")
             if checksum_map.get(afname) != asha:
                 errors.append(f"{afname}: SHA256SUMS mismatch")
-            if fmt == "tar.zst":
-                errors.extend(validate_tar_zst_archive(afpath, essentials))
+            if fmt == "tar.xz":
+                errors.extend(validate_tar_xz_archive(afpath, essentials))
 
     return errors
 

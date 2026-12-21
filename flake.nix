@@ -38,9 +38,6 @@
         gzip
         xz
         bzip2
-        zstd
-        zip
-        unzip
         patch
         diffutils
         which
@@ -96,10 +93,7 @@
           patchelf
           file
           binutils
-          zip
-          unzip
           xz
-          zstd
           bash
           coreutils
           findutils

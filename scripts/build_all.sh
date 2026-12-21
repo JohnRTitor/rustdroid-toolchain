@@ -5,8 +5,8 @@
 # (plus the SHA-256-verified Mozilla CA bundle in versions.toml).
 #
 # Host dependencies:
-#   bash, coreutils, findutils, sed, grep, awk, tar, gzip, xz, bzip2, zstd,
-#   zip, unzip, patch, diffutils, which, file, binutils, patchelf, make,
+#   bash, coreutils, findutils, sed, grep, awk, tar, gzip, xz, bzip2,
+#   patch, diffutils, which, file, binutils, patchelf, make,
 #   cmake, ninja (host build tool only), pkg-config, autoconf, automake,
 #   libtool, gettext, perl, python3 (>=3.11), curl, git, host gcc/clang,
 #   and Android NDK (r27+; set ANDROID_NDK_ROOT). Optional: sccache.
@@ -72,7 +72,7 @@ EOF
 check_deps() {
     local required=(
         bash git curl python3 make cmake ninja patchelf readelf
-        zip unzip tar zstd xz bzip2 perl autoconf automake pkg-config
+        tar xz bzip2 perl autoconf automake pkg-config
     )
     local missing=0
     for tool in "${required[@]}"; do

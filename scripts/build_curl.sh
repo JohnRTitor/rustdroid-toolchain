@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Package standalone curl_aarch64.{zip,tar.zst} built from upstream/curl,
+# Package standalone curl_aarch64.tar.xz built from upstream/curl,
 # upstream/openssl, and upstream/zlib by scripts/build_tls_deps.sh.
 #
 # Usage:

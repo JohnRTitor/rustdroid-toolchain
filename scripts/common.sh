@@ -14,7 +14,7 @@ TARGET="${TARGET:-aarch64-linux-android}"
 API_LEVEL="${API_LEVEL:-24}"
 WORK_DIR="${WORK_DIR:-${REPO_ROOT}/build/work}"
 OUTPUT_DIR="${OUTPUT_DIR:-${REPO_ROOT}/build/release}"
-FORMATS="${FORMATS:-zip,tar.zst}"
+FORMATS="${FORMATS:-tar.xz}"
 STRIP_BINARIES="${STRIP_BINARIES:-1}"
 JOBS="${JOBS:-$(command -v nproc >/dev/null 2>&1 && nproc || echo 4)}"
 HOST_OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
@@ -197,7 +197,7 @@ require_submodule() {
     echo "${dir}"
 }
 
-# Package a staging directory into requested archive format(s): zip and/or tar.zst.
+# Package a staging directory into requested archive format(s): tar.xz.
 # Archives are strictly rooted at the staging dir (bin/, lib/, share/, etc/).
 package_stage() {
     local stage_dir="$1"
@@ -211,31 +211,21 @@ package_stage() {
     for fmt in "${fmt_list[@]}"; do
         fmt="${fmt// /}"
         case "${fmt}" in
-            zip)
-                local archive="${abs_out}/${stem}.zip"
+            tar.xz)
+                command -v xz >/dev/null 2>&1 || die "xz is required to build .tar.xz archives"
+                local archive="${abs_out}/${stem}.tar.xz"
                 rm -f "${archive}"
-                log_info "Packaging ${stem}.zip ..."
-                (
-                    cd "${stage_dir}"
-                    # Preserve symlinks (-y) and emit deterministic timestamps/paths.
-                    zip -r -9 -y -q "${archive}" . -x '*.part'
-                )
-                log_ok "Wrote ${archive} ($(du -h "${archive}" | awk '{print $1}'))"
-                ;;
-            tar.zst)
-                command -v zstd >/dev/null 2>&1 || die "zstd is required to build .tar.zst archives"
-                local archive="${abs_out}/${stem}.tar.zst"
-                rm -f "${archive}"
-                log_info "Packaging ${stem}.tar.zst ..."
+                log_info "Packaging ${stem}.tar.xz ..."
                 (
                     cd "${stage_dir}"
                     tar --sort=name --mtime='UTC 1970-01-01' --owner=0 --group=0 --numeric-owner \
-                        -cf - . | zstd -19 -T0 -q -o "${archive}"
+                        --exclude='*.part' -cf - . \
+                        | xz -9e -T0 --memlimit-compress=75% -c > "${archive}"
                 )
                 log_ok "Wrote ${archive} ($(du -h "${archive}" | awk '{print $1}'))"
                 ;;
             "") ;;
-            *) die "Unknown archive format '${fmt}' (expected zip or tar.zst)" ;;
+            *) die "Unknown archive format '${fmt}' (only tar.xz is supported)" ;;
         esac
     done
 }

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Cross-compile LLVM/Clang/LLD from upstream/llvm-project using host cmake +
 # ninja and Android NDK, staging and packaging:
-#   - clang_toolchain_aarch64.{zip,tar.zst}
-#   - linker_tools.{zip,tar.zst}
+#   - clang_toolchain_aarch64.tar.xz
+#   - linker_tools.tar.xz
 #
 # Note: host ninja is used purely as a build tool; Ninja is NOT packaged for
 # Android.
@@ -28,7 +28,7 @@ Options:
   --api-level N          Android API level (default: 24)
   --work-dir DIR         Working/staging directory
   --output-dir DIR       Output directory for packaged archives
-  --formats LIST         Comma-separated formats (default: zip,tar.zst)
+  --formats LIST         Comma-separated formats (default: tar.xz)
   --only WHAT            clang_toolchain, linker_tools, or both (default: both)
   --no-strip             Skip llvm-strip during ELF normalization
   --jobs N               Parallel build jobs

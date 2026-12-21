@@ -11,7 +11,7 @@ tag_prefix = "toolchain-v"
 target = "aarch64-linux-android"
 api_level = 24
 schema_version = 1
-default_formats = ["zip", "tar.zst"]
+default_formats = ["tar.xz"]
 build_mode = "source"
 
 [cacert]

@@ -28,7 +28,7 @@ Options:
   --api-level N          Android API level (default: 24)
   --work-dir DIR         Working/staging directory
   --output-dir DIR       Output directory for packaged archives
-  --formats LIST         Comma-separated formats (default: zip,tar.zst)
+  --formats LIST         Comma-separated formats (default: tar.xz)
   --only WHAT            rust_aarch64, rust_analyzer, clippy_fmt, or all (default: all)
   --no-strip             Skip llvm-strip during ELF normalization
   --jobs N               Parallel build jobs

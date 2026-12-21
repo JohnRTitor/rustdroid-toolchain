@@ -5,9 +5,9 @@ Uses snake_case schema fields matching the repository release contract:
   - Top level: schema_version, name, version, tag, target, api_level,
     published_at, assets[]
   - Per asset: id, name, filename, size, sha256, install_path, requires,
-    version, description, and optional alternate_formats (for .tar.zst).
+    version, description.
 
-Every published .zip and .tar.zst file present in --output-dir is recorded in
+Every published .tar.xz file present in --output-dir is recorded in
 SHA256SUMS in standard `sha256sum` format (`<digest>  <filename>`).
 """
 
@@ -61,7 +61,7 @@ def build_manifest(
     if published_at is None:
         published_at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    primary_fmt = "zip" if "zip" in formats else formats[0]
+    primary_fmt = "tar.xz" if "tar.xz" in formats else formats[0]
     alt_fmts = [fmt for fmt in formats if fmt != primary_fmt]
 
     assets: list[dict[str, Any]] = []
@@ -157,7 +157,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--tag", default=None)
     parser.add_argument("--target", default=None)
     parser.add_argument("--api-level", type=int, default=None)
-    parser.add_argument("--formats", default="zip,tar.zst")
+    parser.add_argument("--formats", default="tar.xz")
     parser.add_argument("--published-at", default=None)
     parser.add_argument("--require-all", action="store_true")
     return parser.parse_args(argv)

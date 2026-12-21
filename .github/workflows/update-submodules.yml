@@ -70,4 +70,4 @@ jobs:
     with:
       publish: false
       components: "all"
-      formats: "zip,tar.zst"
+      formats: "tar.xz"

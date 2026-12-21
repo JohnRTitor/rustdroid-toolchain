@@ -2,7 +2,7 @@
 # Cross-compile minimal GPLv2 BusyBox from upstream/busybox for
 # aarch64-linux-android (API 24+) using configs/busybox-android-aarch64.config.
 #
-# Produces shell_utils_aarch64.{zip,tar.zst} containing:
+# Produces shell_utils_aarch64.tar.xz containing:
 #   - bin/busybox                 (multi-call binary, PIE, Bionic-linked)
 #   - bin/<applet> -> busybox     (relative symlinks for every enabled applet)
 #   - share/shell_utils/applets.txt  (symlink manifest)

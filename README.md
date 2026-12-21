@@ -1,6 +1,6 @@
 # rustdroid-toolchain
 
-Standalone repository that builds and publishes a **100% source-built**, relocatable, Bionic-linked `aarch64-linux-android` (API 24+) IDE toolchain as GitHub Releases (`.zip` and `.tar.zst`), consumable directly by **RustDroid** via:
+Standalone repository that builds and publishes a **100% source-built**, relocatable, Bionic-linked `aarch64-linux-android` (API 24+) IDE toolchain as GitHub Releases (`.tar.xz`), consumable directly by **RustDroid** via:
 
 ```sh
 flutter build apk --dart-define=RUSTDROID_TOOLCHAIN_REPO=<owner>/rustdroid-toolchain
@@ -25,7 +25,7 @@ Every archive is rooted at the toolchain prefix (`bin/`, `lib/`, `share/`, `libe
 | `shell_utils` | `shell_utils_aarch64` | Minimal GPLv2 BusyBox multi-call binary + symlink manifest + `bin/rustdroid-sh-env` | — | `upstream/busybox` |
 | `curl_aarch64` | `curl_aarch64` | `curl` CLI + `libcurl.so`/`libssl.so`/`libcrypto.so`/`libz.so` + `etc/tls/cert.pem` | — | `upstream/curl` + `zlib`/`openssl` |
 
-All archives are published in both **`.zip`** and **`.tar.zst`** formats by default.
+All archives are published in **`.tar.xz`** format only (`xz -9e -T0 --memlimit-compress=75%`) for maximum compression ratio.
 
 ### Git Submodules & Licensing
 
@@ -96,13 +96,13 @@ Every component script (`scripts/build_<component>.sh`) accepts `--target`, `--a
 
 Each GitHub Release is tagged at `${GITHUB_SHA}` and uploads:
 
-- All component `.zip` and `.tar.zst` archives
-- `toolchain-release.json` (`schema_version: 1`, `name`, `version`, `tag`, `target`, `api_level`, `published_at`, `build_mode`, `assets[]` with `id`, `filename`, `size`, `sha256`, `install_path`, `requires`, `version`, `description`, `alternate_formats`)
-- `SHA256SUMS` (standard `sha256sum` format covering every `.zip` and `.tar.zst`)
+- All component `.tar.xz` archives
+- `toolchain-release.json` (`schema_version: 1`, `name`, `version`, `tag`, `target`, `api_level`, `published_at`, `build_mode`, `assets[]` with `id`, `filename`, `size`, `sha256`, `install_path`, `requires`, `version`, `description`)
+- `SHA256SUMS` (standard `sha256sum` format covering every `.tar.xz`)
 
 Only clean `MAJOR.MINOR.PATCH` tags (`toolchain-v1.2.3`) publish as latest; dev/RC/nightly versions publish with `--prerelease`.
 
-> **RustDroid note:** RustDroid's manifest parser reads `filename` / `size` / `install_path` (in addition to camelCase aliases) and currently knows essential IDs `clang_toolchain`, `rust_aarch64`, `rust_analyzer`, `clippy_fmt`, and `linker_tools`. `git_aarch64`, `shell_utils`, and `curl_aarch64` are published cleanly alongside them in the manifest and `SHA256SUMS`.
+> **RustDroid note:** RustDroid's manifest parser reads `filename` / `size` / `install_path` (in addition to camelCase aliases) and currently knows essential IDs `clang_toolchain`, `rust_aarch64`, `rust_analyzer`, `clippy_fmt`, and `linker_tools`. `git_aarch64`, `shell_utils`, and `curl_aarch64` are published cleanly alongside them in the manifest and `SHA256SUMS`. Ensure RustDroid's installer handles `.tar.xz` extraction (not just `.zip`).
 
 ---
 
@@ -110,7 +110,7 @@ Only clean `MAJOR.MINOR.PATCH` tags (`toolchain-v1.2.3`) publish as latest; dev/
 
 1. **[`.github/workflows/build-release.yml`](.github/workflows/build-release.yml)**
    - Runs unit tests & `bash -n` checks, then builds component groups in parallel matrix jobs with aggressive runner disk cleanup before `llvm-project` and `rust`, Android NDK caching, and `sccache`.
-   - Verifies zip-slip/symlink safety, AArch64 ELF headers, `/system/bin/linker64`, `RUNPATH`, manifest schema, and `SHA256SUMS`.
+   - Verifies `.tar.xz` path-traversal/symlink safety, AArch64 ELF headers, `/system/bin/linker64`, `RUNPATH`, manifest schema, and `SHA256SUMS`.
    - Publishes via `gh release create` using `GITHUB_TOKEN` (never on `pull_request`).
 2. **[`.github/workflows/update-submodules.yml`](.github/workflows/update-submodules.yml)**
    - Runs weekly (Mondays 04:23 UTC) and on `workflow_dispatch`.
