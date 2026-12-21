@@ -1,0 +1,73 @@
+name: Update Upstream Submodules
+
+# Weekly check for the latest stable release tag of every submodule under
+# upstream/ plus the pinned Mozilla cacert.pem SHA-256 in versions.toml.
+#
+# Never pushes directly to main: opens or updates a single deduplicated PR on
+# branch `chore/bump-upstream` so PR CI validates changes before merge.
+# Release tagging (`toolchain-vX.Y.Z`) stays manual after merge.
+#
+# Note: commits pushed with GITHUB_TOKEN do not trigger follow-up workflows on
+# their own. We call build-release.yml directly via workflow_call or rely on
+# manual/PAT-backed PR approval when needed (see README.md).
+
+on:
+  schedule:
+    - cron: "23 4 * * 1" # Every Monday at 04:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-updates:
+    name: Check upstream tags & open bump PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      has_updates: ${{ steps.check.outputs.has_updates }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Resolve latest stable upstream tags & cacert.pem digest
+        id: check
+        run: |
+          set -euo pipefail
+          OUTPUT_JSON="$(python3 scripts/update_versions.py \
+            --versions versions.toml \
+            --apply \
+            --summary-out /tmp/bump-summary.md | tail -n1)"
+          HAS_UPDATES="$(python3 -c 'import json,sys; print(str(json.loads(sys.argv[1])["has_updates"]).lower())' "${OUTPUT_JSON}")"
+          echo "has_updates=${HAS_UPDATES}" >> "${GITHUB_OUTPUT}"
+
+      - name: Create or update deduplicated Pull Request
+        if: steps.check.outputs.has_updates == 'true'
+        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7
+        with:
+          token: ${{ github.token }}
+          branch: chore/bump-upstream
+          delete-branch: true
+          commit-message: "chore: bump upstream toolchain submodules"
+          title: "chore: bump upstream toolchain submodules"
+          body-path: /tmp/bump-summary.md
+          labels: |
+            dependencies
+            automated
+
+  validate-bump:
+    name: Validate updated toolchain pins
+    needs: check-updates
+    if: needs.check-updates.outputs.has_updates == 'true'
+    uses: ./.github/workflows/build-release.yml
+    with:
+      publish: false
+      components: "all"
+      formats: "zip,tar.zst"

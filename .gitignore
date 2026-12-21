@@ -1,0 +1,23 @@
+# Build outputs and temporary staging trees
+/build/
+/work/
+/dist/
+/out/
+*.part
+*.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Nix / direnv
+result
+result-*
+.direnv/
+.devenv/
+
+# OS / editor noise
+.DS_Store
+*.swp
+*~

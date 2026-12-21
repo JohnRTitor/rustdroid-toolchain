@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+# Cross-compile Rust (rustc, cargo, rust-std, clippy, rustfmt, and in-tree
+# rust-analyzer) from upstream/rust using x.py and Android NDK.
+#
+# On NixOS: x.py downloads prebuilt stage0 binaries linked against
+# /lib64/ld-linux-x86-64.so.2. If `rustdroid-xpy-fhs` (from flake.nix) is on
+# PATH and we are not already inside it, this script re-execs itself inside
+# `rustdroid-xpy-fhs` automatically.
+#
+# Usage:
+#   ./scripts/build_rust_toolchain.sh [--target TRIPLE] [--api-level N] [--work-dir DIR] [--output-dir DIR] [--only rust_aarch64|rust_analyzer|clippy_fmt|all]
+
+set -euo pipefail
+IFS=$'\n\t'
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/common.sh
+source "${SCRIPT_DIR}/common.sh"
+
+ONLY="all"
+
+usage() {
+    cat <<'EOF'
+Usage: build_rust_toolchain.sh [OPTIONS]
+
+Options:
+  --target TRIPLE        Target triple (default: aarch64-linux-android)
+  --api-level N          Android API level (default: 24)
+  --work-dir DIR         Working/staging directory
+  --output-dir DIR       Output directory for packaged archives
+  --formats LIST         Comma-separated formats (default: zip,tar.zst)
+  --only WHAT            rust_aarch64, rust_analyzer, clippy_fmt, or all (default: all)
+  --no-strip             Skip llvm-strip during ELF normalization
+  --jobs N               Parallel build jobs
+EOF
+}
+
+sanitize_cross_env
+parse_common_args "$@"
+for ((i=0; i<${#EXTRA_ARGS[@]}; i++)); do
+    case "${EXTRA_ARGS[$i]}" in
+        --only) i=$((i+1)); ONLY="${EXTRA_ARGS[$i]:-all}" ;;
+        *) die "Unknown argument: ${EXTRA_ARGS[$i]}" ;;
+    esac
+done
+
+# Auto-enter FHS wrapper on NixOS when stage0 dynamic loader is unavailable.
+if [ ! -e /lib64/ld-linux-x86-64.so.2 ] && [ "${IN_RUSTDROID_FHS:-0}" != "1" ]; then
+    if command -v rustdroid-xpy-fhs >/dev/null 2>&1; then
+        log_info "NixOS detected without /lib64 loader; re-entering rustdroid-xpy-fhs for x.py stage0 ..."
+        exec env IN_RUSTDROID_FHS=1 rustdroid-xpy-fhs -c "$(printf '%q ' "$0" "$@")"
+    else
+        log_warn "No /lib64/ld-linux-x86-64.so.2 found and rustdroid-xpy-fhs not on PATH."
+        log_warn "Enable nix-ld or run inside: nix develop (see flake.nix / README.md)."
+    fi
+fi
+
+setup_ndk
+
+RUST_SRC="$(require_submodule rust)"
+RUST_BUILD_DIR="${WORK_DIR}/rust/build"
+RUST_PREFIX="${WORK_DIR}/rust/prefix"
+BOOTSTRAP_TOML="${WORK_DIR}/rust/bootstrap.toml"
+
+mkdir -p "${RUST_BUILD_DIR}" "${RUST_PREFIX}" "$(dirname "${BOOTSTRAP_TOML}")"
+
+HOST_TRIPLE="$(rustc -vV 2>/dev/null | sed -n 's/^host: //p' || echo "x86_64-unknown-linux-gnu")"
+case "${TARGET}" in
+    aarch64-linux-android) ENV_TARGET="AARCH64_LINUX_ANDROID" ;;
+    armv7a-linux-androideabi) ENV_TARGET="ARMV7A_LINUX_ANDROIDEABI" ;;
+    x86_64-linux-android) ENV_TARGET="X86_64_LINUX_ANDROID" ;;
+    *) die "Unsupported Rust target: ${TARGET}" ;;
+esac
+
+# Render bootstrap.toml from template (never write into upstream/rust or NDK)
+sed \
+    -e "s|@TARGET@|${TARGET}|g" \
+    -e "s|@HOST@|${HOST_TRIPLE}|g" \
+    -e "s|@API_LEVEL@|${API_LEVEL}|g" \
+    -e "s|@NDK_CLANG@|${NDK_CC}|g" \
+    -e "s|@NDK_CLANGXX@|${NDK_CXX}|g" \
+    -e "s|@NDK_AR@|${NDK_AR}|g" \
+    -e "s|@NDK_RANLIB@|${NDK_RANLIB}|g" \
+    -e "s|@NDK_SYSROOT@|${NDK_SYSROOT}|g" \
+    -e "s|@PREFIX@|${RUST_PREFIX}|g" \
+    -e "s|@CHANNEL@|stable|g" \
+    "${REPO_ROOT}/configs/rust-bootstrap.toml.template" > "${BOOTSTRAP_TOML}"
+
+# Export Android cross-compiler env vars for Cargo / cc-rs crates
+export "CC_${TARGET//-/_}=${NDK_CC}"
+export "CXX_${TARGET//-/_}=${NDK_CXX}"
+export "AR_${TARGET//-/_}=${NDK_AR}"
+export "RANLIB_${TARGET//-/_}=${NDK_RANLIB}"
+export "CARGO_TARGET_${ENV_TARGET}_LINKER=${NDK_CC}"
+export "CARGO_TARGET_${ENV_TARGET}_AR=${NDK_AR}"
+export BOOTSTRAP_CONFIG="${BOOTSTRAP_TOML}"
+export CARGO_HOME="${WORK_DIR}/rust/cargo-home"
+mkdir -p "${CARGO_HOME}"
+
+if [ ! -x "${RUST_PREFIX}/bin/rustc" ] || [ ! -x "${RUST_PREFIX}/bin/cargo" ]; then
+    log_info "Running x.py install (rustc, cargo, rust-std, clippy, rustfmt, rust-analyzer) ..."
+    (
+        cd "${RUST_BUILD_DIR}"
+        python3 "${RUST_SRC}/x.py" install \
+            --config "${BOOTSTRAP_TOML}" \
+            --host "${TARGET}" \
+            --target "${TARGET}" \
+            -j "${JOBS}" \
+            compiler/rustc \
+            library/std \
+            cargo \
+            clippy \
+            rustfmt \
+            rust-analyzer
+    )
+    cp -f "${NDK_SYSROOT}/usr/lib/${TARGET}/libc++_shared.so" "${RUST_PREFIX}/lib/libc++_shared.so"
+    log_ok "Rust toolchain installed into ${RUST_PREFIX}"
+fi
+
+# 1. Stage rust_aarch64
+if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "rust_aarch64" ]; then
+    STAGE="${WORK_DIR}/stage/rust_aarch64"
+    rm -rf "${STAGE}"
+    mkdir -p "${STAGE}/bin" "${STAGE}/lib"
+
+    for bin in rustc cargo; do
+        [ -e "${RUST_PREFIX}/bin/${bin}" ] || die "Missing built binary: ${RUST_PREFIX}/bin/${bin}"
+        cp -a "${RUST_PREFIX}/bin/${bin}" "${STAGE}/bin/"
+    done
+
+    cp -a "${RUST_PREFIX}/lib/librustc_driver"*.so* "${STAGE}/lib/" 2>/dev/null || true
+    cp -a "${RUST_PREFIX}/lib/libstd"*.so* "${STAGE}/lib/" 2>/dev/null || true
+    cp -a "${RUST_PREFIX}/lib/libc++_shared.so" "${STAGE}/lib/" 2>/dev/null || true
+    if [ -d "${RUST_PREFIX}/lib/rustlib/${TARGET}" ]; then
+        mkdir -p "${STAGE}/lib/rustlib"
+        cp -a "${RUST_PREFIX}/lib/rustlib/${TARGET}" "${STAGE}/lib/rustlib/"
+    fi
+    if [ -d "${RUST_PREFIX}/share" ]; then
+        cp -a "${RUST_PREFIX}/share" "${STAGE}/"
+    fi
+
+    install_cacert "${STAGE}"
+    run_normalize_elf "${STAGE}"
+    package_stage "${STAGE}" "rust_aarch64"
+fi
+
+# 2. Stage rust_analyzer (built in-tree from upstream/rust)
+if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "rust_analyzer" ]; then
+    STAGE="${WORK_DIR}/stage/rust_analyzer"
+    rm -rf "${STAGE}"
+    mkdir -p "${STAGE}/bin" "${STAGE}/lib"
+
+    [ -e "${RUST_PREFIX}/bin/rust-analyzer" ] || die "Missing built binary: ${RUST_PREFIX}/bin/rust-analyzer"
+    cp -a "${RUST_PREFIX}/bin/rust-analyzer" "${STAGE}/bin/"
+    cp -a "${RUST_PREFIX}/lib/libc++_shared.so" "${STAGE}/lib/" 2>/dev/null || true
+
+    run_normalize_elf "${STAGE}"
+    package_stage "${STAGE}" "rust_analyzer"
+fi
+
+# 3. Stage clippy_fmt (requires rust_aarch64's librustc_driver-*.so)
+if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "clippy_fmt" ]; then
+    STAGE="${WORK_DIR}/stage/clippy_fmt"
+    rm -rf "${STAGE}"
+    mkdir -p "${STAGE}/bin"
+
+    for bin in clippy-driver cargo-clippy rustfmt cargo-fmt; do
+        [ -e "${RUST_PREFIX}/bin/${bin}" ] || die "Missing built binary: ${RUST_PREFIX}/bin/${bin}"
+        cp -a "${RUST_PREFIX}/bin/${bin}" "${STAGE}/bin/"
+    done
+
+    run_normalize_elf "${STAGE}"
+    package_stage "${STAGE}" "clippy_fmt"
+fi

@@ -1,0 +1,69 @@
+# Template for upstream/rust bootstrap.toml (x.py) when cross-compiling
+# rustc, cargo, rust-std, clippy, rustfmt, and in-tree rust-analyzer for
+# aarch64-linux-android (API 24+).
+#
+# Placeholders substituted by scripts/build_rust_toolchain.sh:
+#   @TARGET@          -> aarch64-linux-android
+#   @HOST@            -> x86_64-unknown-linux-gnu
+#   @API_LEVEL@       -> 24
+#   @NDK_CLANG@       -> <ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang
+#   @NDK_CLANGXX@     -> <ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++
+#   @NDK_AR@          -> <ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar
+#   @NDK_RANLIB@      -> <ndk>/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ranlib
+#   @NDK_SYSROOT@     -> <ndk>/toolchains/llvm/prebuilt/linux-x86_64/sysroot
+#   @PREFIX@          -> staging install prefix
+#   @CHANNEL@         -> stable
+#   @JOBS@            -> parallel jobs (optional)
+
+profile = "dist"
+change-id = "ignore"
+
+[llvm]
+# Use downloaded CI LLVM only for the build host; cross-compiled target uses
+# NDK clang/lld. Set to false when building LLVM completely from source.
+download-ci-llvm = false
+targets = "AArch64;X86"
+ninja = true
+
+[build]
+build = "@HOST@"
+host = ["@TARGET@"]
+target = ["@TARGET@"]
+docs = false
+compiler-docs = false
+extended = true
+tools = ["cargo", "clippy", "rustfmt", "rust-analyzer"]
+sanitizers = false
+profiler = false
+vendor = false
+
+[install]
+prefix = "@PREFIX@"
+sysconfdir = "etc"
+
+[rust]
+channel = "@CHANNEL@"
+codegen-units = 1
+codegen-units-std = 1
+debug = false
+debuginfo-level = 0
+lto = "off"
+lld = false
+rpath = true
+optimize = true
+strip = true
+remap-debuginfo = true
+jemalloc = false
+
+[target.@TARGET@]
+cc = "@NDK_CLANG@"
+cxx = "@NDK_CLANGXX@"
+ar = "@NDK_AR@"
+ranlib = "@NDK_RANLIB@"
+linker = "@NDK_CLANG@"
+crt-static = false
+llvm-libunwind = "in-tree"
+
+[dist]
+compression-formats = ["gz"]
+src-tarball = false

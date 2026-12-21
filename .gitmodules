@@ -1,0 +1,28 @@
+[submodule "upstream/llvm-project"]
+	path = upstream/llvm-project
+	url = https://github.com/llvm/llvm-project.git
+	shallow = true
+[submodule "upstream/rust"]
+	path = upstream/rust
+	url = https://github.com/rust-lang/rust.git
+	shallow = true
+[submodule "upstream/git"]
+	path = upstream/git
+	url = https://github.com/git/git.git
+	shallow = true
+[submodule "upstream/busybox"]
+	path = upstream/busybox
+	url = https://git.busybox.net/busybox
+	shallow = true
+[submodule "upstream/zlib"]
+	path = upstream/zlib
+	url = https://github.com/madler/zlib.git
+	shallow = true
+[submodule "upstream/openssl"]
+	path = upstream/openssl
+	url = https://github.com/openssl/openssl.git
+	shallow = true
+[submodule "upstream/curl"]
+	path = upstream/curl
+	url = https://github.com/curl/curl.git
+	shallow = true

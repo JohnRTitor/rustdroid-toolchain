@@ -1,0 +1,170 @@
+# Single source of truth for rustdroid-toolchain pinned versions and metadata.
+# Every component is built 100% from pinned git submodules under upstream/
+# (plus the pinned Mozilla CA bundle below).
+#
+# Updated automatically by .github/workflows/update-submodules.yml.
+
+[toolchain]
+name = "RustDroid Android Toolchain"
+version = "0.1.0"
+tag_prefix = "toolchain-v"
+target = "aarch64-linux-android"
+api_level = 24
+schema_version = 1
+default_formats = ["zip", "tar.zst"]
+build_mode = "source"
+
+[cacert]
+url = "https://curl.se/ca/cacert.pem"
+sha256 = "e356a5219f234da64b8589947e3a6f1ed9fc0906358c8d354d804bf3c0ff2f12"
+install_path = "etc/tls/cert.pem"
+
+# ------------------------------------------------------------------------------
+# Upstream git submodules
+# ------------------------------------------------------------------------------
+
+[submodules.llvm-project]
+path = "upstream/llvm-project"
+url = "https://github.com/llvm/llvm-project.git"
+tag = "llvmorg-23.1.8"
+version = "23.1.8"
+commit = "8bd1f7f0e77138b8a5a310dd1d74e74510aa32a3"
+tag_regex = '^llvmorg-(\d+)\.(\d+)\.(\d+)$'
+license = "Apache-2.0 WITH LLVM-exception"
+components = ["clang_toolchain", "linker_tools"]
+
+[submodules.rust]
+path = "upstream/rust"
+url = "https://github.com/rust-lang/rust.git"
+tag = "1.100.1"
+version = "1.100.1"
+commit = "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"
+tag_regex = '^(\d+)\.(\d+)\.(\d+)$'
+license = "MIT OR Apache-2.0"
+components = ["rust_aarch64", "rust_analyzer", "clippy_fmt"]
+
+[submodules.git]
+path = "upstream/git"
+url = "https://github.com/git/git.git"
+tag = "v2.98.0"
+version = "2.98.0"
+commit = "dec13ab65fd1479d0d70a320aeac692fd289dcf2"
+tag_regex = '^v(\d+)\.(\d+)\.(\d+)$'
+license = "GPL-2.0-only"
+components = ["git_aarch64"]
+
+[submodules.busybox]
+path = "upstream/busybox"
+url = "https://git.busybox.net/busybox"
+tag = "1_38_0"
+version = "1.38.0"
+commit = "fc71374dfccd46448c62947269a35f1420d7ee28"
+tag_regex = '^(\d+)_(\d+)_(\d+)$'
+license = "GPL-2.0-only"
+components = ["shell_utils"]
+
+[submodules.zlib]
+path = "upstream/zlib"
+url = "https://github.com/madler/zlib.git"
+tag = "v1.3.2"
+version = "1.3.2"
+commit = "da607da739fa6047df13e66a2af6b8bec7c2a498"
+tag_regex = '^v(\d+)\.(\d+)\.(\d+)$'
+license = "Zlib"
+components = ["git_aarch64", "curl_aarch64", "clang_toolchain"]
+
+[submodules.openssl]
+path = "upstream/openssl"
+url = "https://github.com/openssl/openssl.git"
+tag = "openssl-4.1.1"
+version = "4.1.1"
+commit = "e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39"
+tag_regex = '^openssl-(\d+)\.(\d+)\.(\d+)$'
+license = "Apache-2.0"
+components = ["git_aarch64", "curl_aarch64"]
+
+[submodules.curl]
+path = "upstream/curl"
+url = "https://github.com/curl/curl.git"
+tag = "curl-8_24_0"
+version = "8.24.0"
+commit = "e84766b621302deca6061aa5687a24e73bfaabbe"
+tag_regex = '^curl-(\d+)_(\d+)_(\d+)$'
+license = "curl"
+components = ["git_aarch64", "curl_aarch64"]
+
+# ------------------------------------------------------------------------------
+# Release archive components
+# ------------------------------------------------------------------------------
+
+[components.clang_toolchain]
+archive_stem = "clang_toolchain_aarch64"
+name = "Clang & LLVM Toolchain (aarch64-android)"
+version_source = "llvm-project"
+install_path = ""
+requires = []
+description = "clang, clang++, llvm-*, libLLVM.so, libc++_shared.so, resource headers, and CA bundle."
+essential_bins = ["bin/clang", "bin/clang++"]
+
+[components.linker_tools]
+archive_stem = "linker_tools"
+name = "LLVM Linker & Binutils (aarch64-android)"
+version_source = "llvm-project"
+install_path = ""
+requires = ["clang_toolchain"]
+description = "lld, ld.lld, llvm-ar, llvm-objcopy, llvm-strip, llvm-ranlib, and related tools."
+essential_bins = ["bin/lld", "bin/ld.lld", "bin/llvm-ar", "bin/llvm-objcopy", "bin/llvm-strip"]
+
+[components.rust_aarch64]
+archive_stem = "rust_aarch64"
+name = "Rust Compiler & Cargo (aarch64-android)"
+version_source = "rust"
+install_path = ""
+requires = []
+description = "rustc, cargo, rust-std-aarch64-linux-android, librustc_driver-*.so, and target dylibs."
+essential_bins = ["bin/rustc", "bin/cargo"]
+
+[components.rust_analyzer]
+archive_stem = "rust_analyzer"
+name = "rust-analyzer LSP (aarch64-android)"
+version_source = "rust"
+install_path = ""
+requires = []
+description = "rust-analyzer language server built in-tree from upstream/rust."
+essential_bins = ["bin/rust-analyzer"]
+
+[components.clippy_fmt]
+archive_stem = "clippy_fmt"
+name = "Clippy & rustfmt (aarch64-android)"
+version_source = "rust"
+install_path = ""
+requires = ["rust_aarch64"]
+description = "clippy-driver, cargo-clippy, rustfmt, and cargo-fmt."
+essential_bins = ["bin/clippy-driver", "bin/cargo-clippy", "bin/rustfmt", "bin/cargo-fmt"]
+
+[components.git_aarch64]
+archive_stem = "git_aarch64"
+name = "Git (aarch64-android)"
+version_source = "git"
+install_path = ""
+requires = []
+description = "Relocatable git with HTTPS support, libexec/git-core/, templates, and CA bundle (set GIT_EXEC_PATH, GIT_TEMPLATE_DIR, GIT_SSL_CAINFO)."
+essential_bins = ["bin/git"]
+
+[components.shell_utils]
+archive_stem = "shell_utils_aarch64"
+name = "BusyBox Shell Utilities (aarch64-android)"
+version_source = "busybox"
+install_path = ""
+requires = []
+description = "Minimal GPLv2 BusyBox multi-call binary (core shell/file/text/archive + less + watch) with symlink manifest and wrapper script."
+essential_bins = ["bin/busybox"]
+
+[components.curl_aarch64]
+archive_stem = "curl_aarch64"
+name = "curl & TLS Runtime (aarch64-android)"
+version_source = "curl"
+install_path = ""
+requires = []
+description = "curl CLI with OpenSSL TLS runtime libraries and Mozilla CA bundle."
+essential_bins = ["bin/curl"]
