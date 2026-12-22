@@ -66,7 +66,7 @@ permissions:
 env:
   TARGET_TRIPLE: aarch64-linux-android
   ANDROID_API_LEVEL: "24"
-  NDK_VERSION: "27.2.12479018"
+  NDK_VERSION: "28.2.13676358"
   RELEASE_DIR: build/release
   WORK_DIR: build/work
   SCCACHE_GHA_ENABLED: "true"
