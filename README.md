@@ -104,11 +104,9 @@ Each GitHub Release is tagged at `${GITHUB_SHA}` and uploads:
 
 Only clean `MAJOR.MINOR.PATCH` tags (`toolchain-v1.2.3`) publish as latest; dev/RC/nightly versions publish with `--prerelease`.
 
-> **RustDroid note:** RustDroid's manifest parser reads `filename` / `size` / `install_path` (in addition to camelCase aliases) and currently knows essential IDs `clang_toolchain`, `rust_aarch64`, `rust_analyzer`, `clippy_fmt`, and `linker_tools`. `git_aarch64`, `shell_utils`, and `curl_aarch64` are published cleanly alongside them in the manifest and `SHA256SUMS`. Ensure RustDroid's installer handles `.tar.xz` extraction (not just `.zip`).
-
 ---
 
-## CI/CD Workflows & Branch Protection
+## CI/CD Workflows
 
 1. **[`.github/workflows/build-release.yml`](.github/workflows/build-release.yml)**
    - Runs unit tests & `bash -n` checks, then builds component groups in parallel matrix jobs with aggressive runner disk cleanup before `llvm-project` and `rust`, Android NDK caching, and `sccache`.
@@ -123,10 +121,6 @@ Only clean `MAJOR.MINOR.PATCH` tags (`toolchain-v1.2.3`) publish as latest; dev/
      git tag -a toolchain-v0.2.0 -m "Release 0.2.0"
      git push origin toolchain-v0.2.0
      ```
-
-**Recommended GitHub settings:**
-- Enable branch protection on `main` requiring the `Test manifest & verifier tools` and `Manifest, checksum & ELF verification` checks before merge.
-- Under *Settings → Actions → General → Workflow permissions*, allow GitHub Actions to create and approve pull requests (required for `update-submodules.yml`).
 
 All third-party GitHub Actions are pinned to full commit SHAs with least-privilege `permissions:`.
 
