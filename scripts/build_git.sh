@@ -41,6 +41,38 @@ rm -rf "${GIT_BUILD}" "${STAGE}"
 mkdir -p "${GIT_BUILD}" "${STAGE}"
 cp -a "${GIT_SRC}/." "${GIT_BUILD}/"
 
+# Code-generation recipes invoke $(SHELL_PATH) directly, but that is the
+# Android runtime shell (/system/bin/sh), which doesn't exist on the build
+# host. Use make's SHELL (overridden to the host bash below) in every recipe;
+# install-time defines (SCRIPT_DEFINES, -DSHELL_PATH) keep the target shell.
+sed -i -E '/^\t/ s/\$\(SHELL_PATH\) /\$(SHELL) /' "${GIT_BUILD}/Makefile"
+sed -i 's|\$(SHELL_PATH) "\$(1)/GIT-VERSION-GEN"|$(SHELL) "$(1)/GIT-VERSION-GEN"|' "${GIT_BUILD}/shared.mak"
+
+# Bionic has pthreads but no pthread cancellation support; git calls
+# pthread_setcancelstate() unconditionally when threads are enabled.
+# Guard those two calls exactly like the Termux Android build does.
+python3 - "${GIT_BUILD}/run-command.c" <<'PY'
+import sys
+
+path = sys.argv[1]
+with open(path, encoding="utf-8") as f:
+    src = f.read()
+
+blocks = (
+    '\tCHECK_BUG(pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &as->cs),\n'
+    '\t\t"disabling cancellation");',
+    '\tCHECK_BUG(pthread_setcancelstate(as->cs, NULL),\n'
+    '\t\t"re-enabling cancellation");',
+)
+for block in blocks:
+    if block not in src:
+        sys.exit(f"run-command.c: expected block not found:\n{block}")
+    src = src.replace(block, "#ifndef __ANDROID__\n" + block + "\n#endif")
+
+with open(path, "w", encoding="utf-8") as f:
+    f.write(src)
+PY
+
 (
     cd "${GIT_BUILD}"
     export CC="${NDK_CC}"
@@ -78,7 +110,10 @@ cp -a "${GIT_SRC}/." "${GIT_BUILD}/"
         NO_SYS_POLL_H=YesPlease \
         RUNTIME_PREFIX=YesPlease \
         HAVE_DEV_TTY=YesPlease \
+        NO_RUST=YesPlease \
         SHELL_PATH="/system/bin/sh" \
+        SHELL="${CONFIG_SHELL}" \
+        CSPRNG_METHOD=urandom \
         CURL_CONFIG="" \
         CURLDIR="${DEPS_PREFIX}" \
         OPENSSLDIR="${DEPS_PREFIX}" \
