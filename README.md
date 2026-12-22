@@ -16,7 +16,7 @@ Every archive is rooted at the toolchain prefix (`bin/`, `lib/`, `share/`, `libe
 
 | Component ID | Archive stem | Contents | Requires | Upstream source |
 | --- | --- | --- | --- | --- |
-| `clang_toolchain` | `clang_toolchain_aarch64` | `clang`, `clang++`, `cc`, `c++`, `llvm-*`, `libLLVM.so`, `libc++_shared.so`, resource headers, `etc/tls/cert.pem` | — | `upstream/llvm-project` |
+| `clang_toolchain` | `clang_toolchain_aarch64` | `clang`, `clang++`, `cc`, `c++`, `llvm-*`, `libLLVM.so`, `libc++_shared.so`, resource headers, Android sysroot + compiler-rt runtime, `etc/tls/cert.pem` | — | `upstream/llvm-project` |
 | `linker_tools` | `linker_tools` | `lld`, `ld.lld`, `llvm-ar`, `llvm-objcopy`, `llvm-strip`, `llvm-ranlib`, etc. | `clang_toolchain` | `upstream/llvm-project` |
 | `rust_aarch64` | `rust_aarch64` | `rustc`, `cargo`, `rust-std-aarch64-linux-android`, `librustc_driver-*.so`, target dylibs | — | `upstream/rust` |
 | `rust_analyzer` | `rust_analyzer` | `rust-analyzer` LSP (built in-tree via `x.py`) | — | `upstream/rust` |

@@ -235,6 +235,10 @@ def audit_extracted_elfs(root: pathlib.Path, archive_label: str) -> list[str]:
         if path.is_symlink() or not path.is_file():
             continue
         rel = path.relative_to(root).as_posix()
+        # NDK-provided platform sysroot (headers, crt objects, stub libs) is
+        # vendored as-is and is not normalized by this repository.
+        if rel.startswith("sysroot/"):
+            continue
         machine = parse_elf_machine(path)
         if machine is None:
             # Check shebangs on small non-ELF files

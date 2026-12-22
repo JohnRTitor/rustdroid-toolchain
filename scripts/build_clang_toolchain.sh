@@ -123,6 +123,68 @@ if [ ! -x "${LLVM_PREFIX}/bin/clang" ] || [ ! -x "${LLVM_PREFIX}/bin/lld" ]; the
     log_ok "LLVM/Clang/LLD installed into ${LLVM_PREFIX}"
 fi
 
+# Bundle the Android platform sysroot and compiler-rt runtime so the shipped
+# clang can compile and link on-device without the NDK:
+#   - clang searches <bin dir>/../sysroot for crt objects, stub libraries and
+#     headers (see clang/lib/Driver/ToolChains/Gnu.cpp).
+#   - compiler-rt builtins and libunwind come from the clang resource dir
+#     (<resource dir>/lib/linux/aarch64).
+# These are NDK prebuilts (like libc++_shared.so), not built from source.
+install_android_platform_files() {
+    local stage="$1"
+    local sysroot="${stage}/sysroot"
+    local ndk_lib="${NDK_SYSROOT}/usr/lib/${TARGET}"
+    local res_dir="" d
+
+    for d in "${stage}/lib/clang/"*/; do
+        [ -d "${d}" ] && res_dir="${d%/}" && break
+    done
+    [ -n "${res_dir}" ] || die "clang resource directory not found under ${stage}/lib/clang"
+    [ -d "${NDK_SYSROOT}/usr/include" ] || die "NDK sysroot headers not found: ${NDK_SYSROOT}/usr/include"
+    [ -d "${ndk_lib}/${API_LEVEL}" ] || die "NDK API ${API_LEVEL} libraries not found: ${ndk_lib}/${API_LEVEL}"
+
+    log_info "Bundling Android sysroot (API ${API_LEVEL}) and compiler-rt runtime ..."
+    rm -rf "${sysroot}"
+    mkdir -p "${sysroot}/usr/lib/${TARGET}/${API_LEVEL}"
+    cp -a "${NDK_SYSROOT}/usr/include" "${sysroot}/usr/"
+
+    # Static libraries and libc++_shared.so at the unversioned path.
+    local entry
+    for entry in "${ndk_lib}"/*; do
+        if [ -f "${entry}" ]; then
+            cp -a "${entry}" "${sysroot}/usr/lib/${TARGET}/"
+        fi
+    done
+
+    # API-specific crt objects and stub libraries. Also flattened into the
+    # unversioned directory: rustc passes "-target aarch64-linux-android"
+    # without an API level, so clang never selects the versioned directory.
+    cp -a "${ndk_lib}/${API_LEVEL}/." "${sysroot}/usr/lib/${TARGET}/${API_LEVEL}/"
+    cp -a "${ndk_lib}/${API_LEVEL}/." "${sysroot}/usr/lib/${TARGET}/"
+
+    # compiler-rt builtins + libunwind, in both the new (<arch>/) and old
+    # resource-dir layouts so any clang version finds them.
+    local ndk_res="" builtins
+    for d in "${NDK_PREBUILT}/lib/clang/"*/; do
+        [ -d "${d}" ] && ndk_res="${d%/}" && break
+    done
+    [ -n "${ndk_res}" ] || die "NDK clang resource directory not found"
+    builtins="$(find "${ndk_res}/lib/linux" -name 'libclang_rt.builtins-aarch64-android.a' | head -n1)"
+    [ -n "${builtins}" ] || die "compiler-rt builtins for aarch64 not found in NDK"
+
+    mkdir -p "${res_dir}/lib/linux/aarch64"
+    cp -a "${builtins}" "${res_dir}/lib/linux/aarch64/"
+    cp -a "${builtins}" "${res_dir}/lib/linux/"
+    if [ -f "${ndk_res}/lib/linux/aarch64/libunwind.a" ]; then
+        cp -a "${ndk_res}/lib/linux/aarch64/libunwind.a" "${res_dir}/lib/linux/aarch64/"
+        cp -a "${ndk_res}/lib/linux/aarch64/libunwind.a" "${res_dir}/lib/linux/"
+    fi
+    # NDK files/directories are read-only; keep the staging tree writable so
+    # it can be reset and extracted normally.
+    chmod -R u+w "${sysroot}"
+    log_ok "Bundled Android sysroot and compiler-rt runtime."
+}
+
 # 3. Stage clang_toolchain
 if [ "${ONLY}" = "both" ] || [ "${ONLY}" = "clang_toolchain" ]; then
     rm -rf "${CLANG_STAGE}"
@@ -149,6 +211,8 @@ if [ "${ONLY}" = "both" ] || [ "${ONLY}" = "clang_toolchain" ]; then
 
     install_cacert "${CLANG_STAGE}"
     run_normalize_elf "${CLANG_STAGE}"
+    # After normalization: the NDK prebuilts must not be rewritten.
+    install_android_platform_files "${CLANG_STAGE}"
     package_stage "${CLANG_STAGE}" "clang_toolchain_aarch64"
 fi
 

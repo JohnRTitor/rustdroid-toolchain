@@ -103,8 +103,8 @@ name = "Clang & LLVM Toolchain (aarch64-android)"
 version_source = "llvm-project"
 install_path = ""
 requires = []
-description = "clang, clang++, llvm-*, libLLVM.so, libc++_shared.so, resource headers, and CA bundle."
-essential_bins = ["bin/clang", "bin/clang++"]
+description = "clang, clang++, llvm-*, libLLVM.so, libc++_shared.so, resource headers, Android sysroot, compiler-rt runtime, and CA bundle."
+essential_bins = ["bin/clang", "bin/clang++", "sysroot/usr/include/stdio.h", "sysroot/usr/lib/aarch64-linux-android/24/crtbegin_dynamic.o", "sysroot/usr/lib/aarch64-linux-android/libc.so"]
 
 [components.linker_tools]
 archive_stem = "linker_tools"
