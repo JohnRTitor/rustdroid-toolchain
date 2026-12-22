@@ -62,7 +62,6 @@ ar = "@NDK_AR@"
 ranlib = "@NDK_RANLIB@"
 linker = "@NDK_CLANG@"
 crt-static = false
-llvm-libunwind = "in-tree"
 
 [dist]
 compression-formats = ["gz"]
