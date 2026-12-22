@@ -198,6 +198,9 @@ do_build() {
     [ "${want_git}" = "1" ]   && "${SCRIPT_DIR}/build_git.sh" "${COMMON_FLAGS[@]}"
     [ "${want_shell}" = "1" ] && "${SCRIPT_DIR}/build_shell_utils.sh" "${COMMON_FLAGS[@]}"
     [ "${want_curl}" = "1" ]  && "${SCRIPT_DIR}/build_curl.sh" "${COMMON_FLAGS[@]}"
+    # A component that wasn't selected leaves the last `[ ... ] && ...` list
+    # with status 1; don't report the whole build as failed for that.
+    return 0
 }
 
 do_manifest() {
