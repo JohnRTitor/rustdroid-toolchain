@@ -87,7 +87,9 @@ with open(cfg_path, "w", encoding="utf-8") as f:
     f.write("\n".join(lines) + "\n")
 PY
 
-yes "" | make -C "${BUSYBOX_SRC}" O="${BB_BUILD}" oldconfig >/dev/null
+# Feed EOF (< /dev/null) instead of `yes ""` so kconfig uses defaults without
+# triggering SIGPIPE (exit 141) under `set -o pipefail`.
+make -C "${BUSYBOX_SRC}" O="${BB_BUILD}" oldconfig </dev/null >/dev/null
 
 # Stage NDK cross-compiler wrapper symlinks inside WORK_DIR (never inside NDK)
 CROSS_WRAP="${WORK_DIR}/busybox/cross-bin"

@@ -110,6 +110,7 @@ if [ ! -x "${LLVM_PREFIX}/bin/clang" ] || [ ! -x "${LLVM_PREFIX}/bin/lld" ]; the
         -DCLANG_INCLUDE_DOCS=OFF \
         -DCLANG_ENABLE_ARCMT=OFF \
         -DCLANG_ENABLE_STATIC_ANALYZER=OFF \
+        -DCLANG_PLUGIN_SUPPORT=OFF \
         -DLLVM_TABLEGEN="${HOST_TBLGEN_DIR}/bin/llvm-tblgen" \
         -DCLANG_TABLEGEN="${HOST_TBLGEN_DIR}/bin/clang-tblgen" \
         -DLLVM_CONFIG_PATH="${HOST_TBLGEN_DIR}/bin/llvm-config" \

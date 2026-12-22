@@ -103,8 +103,11 @@ if [ ! -x "${DEPS_PREFIX}/bin/curl" ]; then
         -DCURL_USE_LIBPSL=OFF \
         -DCURL_CA_BUNDLE="/system/etc/security/cacerts" \
         -DCURL_CA_PATH="/etc/tls/cert.pem" \
-        -DZLIB_ROOT="${DEPS_PREFIX}" \
-        -DOPENSSL_ROOT_DIR="${DEPS_PREFIX}" \
+        -DZLIB_INCLUDE_DIR="${DEPS_PREFIX}/include" \
+        -DZLIB_LIBRARY="${DEPS_PREFIX}/lib/libz.so" \
+        -DOPENSSL_INCLUDE_DIR="${DEPS_PREFIX}/include" \
+        -DOPENSSL_SSL_LIBRARY="${DEPS_PREFIX}/lib/libssl.so" \
+        -DOPENSSL_CRYPTO_LIBRARY="${DEPS_PREFIX}/lib/libcrypto.so" \
         -DCMAKE_INSTALL_RPATH='$ORIGIN/../lib' \
         -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON
     cmake --build "${CURL_BUILD}" -j "${JOBS}"

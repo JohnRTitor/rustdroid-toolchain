@@ -126,6 +126,10 @@ if [ "${CHECK_DEPS_ONLY}" = "1" ]; then
 fi
 
 mkdir -p "${WORK_DIR}" "${OUTPUT_DIR}"
+# Canonicalize so relative --work-dir/--output-dir values are safe for
+# component scripts and TMPDIR (they all expect absolute paths).
+WORK_DIR="$(cd "${WORK_DIR}" && pwd)"
+OUTPUT_DIR="$(cd "${OUTPUT_DIR}" && pwd)"
 if [ -z "${TMPDIR:-}" ]; then
     export TMPDIR="${WORK_DIR}/tmp"
     mkdir -p "${TMPDIR}"

@@ -64,6 +64,11 @@ parse_common_args() {
         esac
     done
     mkdir -p "${WORK_DIR}" "${OUTPUT_DIR}"
+    # Downstream steps (make -C, cmake -S/-B, OpenSSL --prefix, x.py --config)
+    # resolve paths from other directories, so relative CLI values must be
+    # canonicalized to absolute paths here.
+    WORK_DIR="$(cd "${WORK_DIR}" && pwd)"
+    OUTPUT_DIR="$(cd "${OUTPUT_DIR}" && pwd)"
 }
 
 # Read a value from versions.toml using Python 3 stdlib tomllib (3.11+).
