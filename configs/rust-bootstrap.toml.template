@@ -62,6 +62,10 @@ ar = "@NDK_AR@"
 ranlib = "@NDK_RANLIB@"
 linker = "@NDK_CLANG@"
 crt-static = false
+# NDK clang reports -lstdc++ as the C++ runtime, but Android only ships
+# libc++ (libc++_shared.so); link it explicitly so rustc/LLVM C++ symbols
+# resolve instead of failing with --no-allow-shlib-undefined.
+rustflags = ["-C", "link-arg=-lc++_shared"]
 
 [dist]
 compression-formats = ["gz"]

@@ -57,6 +57,19 @@ fi
 
 setup_ndk
 
+# cargo's target dependencies (curl-sys, git2, libgit2-sys) probe pkg-config
+# during cross builds; without this they silently link host x86_64
+# OpenSSL/curl into Android binaries. Build the Android TLS deps once and
+# point openssl-sys at them statically; hide host .pc files so curl/libgit2
+# use their bundled sources instead of host libraries.
+"${SCRIPT_DIR}/build_tls_deps.sh" \
+    --target "${TARGET}" --api-level "${API_LEVEL}" \
+    --work-dir "${WORK_DIR}" --output-dir "${OUTPUT_DIR}" --jobs "${JOBS}"
+export PKG_CONFIG_LIBDIR=/nonexistent
+export PKG_CONFIG_PATH=""
+export OPENSSL_DIR="${WORK_DIR}/deps/prefix"
+export OPENSSL_STATIC=1
+
 RUST_SRC="$(require_submodule rust)"
 RUST_BUILD_DIR="${WORK_DIR}/rust/build"
 RUST_PREFIX="${WORK_DIR}/rust/prefix"

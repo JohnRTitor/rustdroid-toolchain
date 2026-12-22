@@ -183,7 +183,7 @@ jobs:
                   "group": "rust",
                   "label": "Rust + rust-analyzer + Clippy/rustfmt",
                   "script": "scripts/build_rust_toolchain.sh",
-                  "submodules": "upstream/rust",
+                  "submodules": "upstream/rust upstream/zlib upstream/openssl upstream/curl",
                   "heavy": True,
               },
               {
