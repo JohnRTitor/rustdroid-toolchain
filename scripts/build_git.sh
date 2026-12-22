@@ -86,6 +86,12 @@ PY
     export ac_cv_iconv_omits_bom=no
     export CONFIG_SHELL="$(command -v bash)"
 
+    # git's Makefile derives -lcurl from curl-config (searched in PATH only,
+    # where the staged Android curl is not). Pass the target curl explicitly
+    # so host curl-config can never leak in.
+    CURL_CONFIG="${DEPS_PREFIX}/bin/curl-config"
+    CURL_LDFLAGS="$("${CURL_CONFIG}" --libs)"
+
     make configure
     ./configure \
         --host="${TARGET}" \
@@ -114,7 +120,8 @@ PY
         SHELL_PATH="/system/bin/sh" \
         SHELL="${CONFIG_SHELL}" \
         CSPRNG_METHOD=urandom \
-        CURL_CONFIG="" \
+        CURL_CONFIG="${CURL_CONFIG}" \
+        CURL_LDFLAGS="${CURL_LDFLAGS}" \
         CURLDIR="${DEPS_PREFIX}" \
         OPENSSLDIR="${DEPS_PREFIX}" \
         ZLIB_PATH="${DEPS_PREFIX}" \
