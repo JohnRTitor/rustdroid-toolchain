@@ -115,21 +115,39 @@ requires = ["clang_toolchain"]
 description = "lld, ld.lld, llvm-ar, llvm-objcopy, llvm-strip, llvm-ranlib, and related tools."
 essential_bins = ["bin/lld", "bin/ld.lld", "bin/llvm-ar", "bin/llvm-objcopy", "bin/llvm-strip"]
 
-[components.rust_aarch64]
-archive_stem = "rust_aarch64"
-name = "Rust Compiler & Cargo (aarch64-android)"
+[components.rustc]
+archive_stem = "rustc"
+name = "Rust Compiler (aarch64-android)"
+version_source = "rust"
+install_path = ""
+requires = ["rust_std"]
+description = "rustc, librustc_driver-*.so, libc++_shared.so, man pages, and docs."
+essential_bins = ["bin/rustc"]
+
+[components.rust_std]
+archive_stem = "rust_std"
+name = "Rust Standard Library (aarch64-android)"
 version_source = "rust"
 install_path = ""
 requires = []
-description = "rustc, cargo, rust-std-aarch64-linux-android, librustc_driver-*.so, and target dylibs."
-essential_bins = ["bin/rustc", "bin/cargo"]
+description = "rust-std for aarch64-linux-android: std, core, proc_macro, panic runtimes, and target dylibs."
+essential_bins = ["lib/rustlib/aarch64-linux-android/lib"]
+
+[components.cargo]
+archive_stem = "cargo"
+name = "Cargo (aarch64-android)"
+version_source = "rust"
+install_path = ""
+requires = ["rustc"]
+description = "cargo package manager and build tool with the CA bundle."
+essential_bins = ["bin/cargo"]
 
 [components.rust_analyzer]
 archive_stem = "rust_analyzer"
 name = "rust-analyzer LSP (aarch64-android)"
 version_source = "rust"
 install_path = ""
-requires = ["rust_aarch64"]
+requires = ["rustc"]
 description = "rust-analyzer language server built in-tree from upstream/rust."
 essential_bins = ["bin/rust-analyzer"]
 
@@ -138,7 +156,7 @@ archive_stem = "rust_src"
 name = "Rust Standard Library Sources"
 version_source = "rust"
 install_path = ""
-requires = ["rust_aarch64"]
+requires = ["rust_std"]
 description = "Standard library sources (library/) for rust-analyzer std navigation."
 essential_bins = ["lib/rustlib/src/rust/library/std/src/lib.rs"]
 
@@ -147,7 +165,7 @@ archive_stem = "clippy_fmt"
 name = "Clippy & rustfmt (aarch64-android)"
 version_source = "rust"
 install_path = ""
-requires = ["rust_aarch64"]
+requires = ["rustc"]
 description = "clippy-driver, cargo-clippy, rustfmt, and cargo-fmt."
 essential_bins = ["bin/clippy-driver", "bin/cargo-clippy", "bin/rustfmt", "bin/cargo-fmt"]
 

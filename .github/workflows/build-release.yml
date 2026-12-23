@@ -162,7 +162,7 @@ jobs:
                   c = c.strip()
                   if c in ("clang_toolchain", "linker_tools"):
                       selected.add("llvm")
-                  elif c in ("rust_aarch64", "rust_analyzer", "clippy_fmt"):
+                  elif c in ("rustc", "rust_std", "cargo", "rust_analyzer", "clippy_fmt", "rust_src"):
                       selected.add("rust")
                   elif c == "git_aarch64":
                       selected.add("git")

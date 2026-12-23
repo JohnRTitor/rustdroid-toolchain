@@ -18,10 +18,12 @@ Every archive is rooted at the toolchain prefix (`bin/`, `lib/`, `share/`, `libe
 | --- | --- | --- | --- | --- |
 | `clang_toolchain` | `clang_toolchain_aarch64` | `clang`, `clang++`, `cc`, `c++`, `llvm-*`, `libLLVM.so`, `libc++_shared.so`, resource headers, Android sysroot + compiler-rt runtime, `etc/tls/cert.pem` | — | `upstream/llvm-project` |
 | `linker_tools` | `linker_tools` | `lld`, `ld.lld`, `llvm-ar`, `llvm-objcopy`, `llvm-strip`, `llvm-ranlib`, etc. | `clang_toolchain` | `upstream/llvm-project` |
-| `rust_aarch64` | `rust_aarch64` | `rustc`, `cargo`, `rust-std-aarch64-linux-android`, `librustc_driver-*.so`, target dylibs | — | `upstream/rust` |
-| `rust_analyzer` | `rust_analyzer` | `rust-analyzer` LSP (built in-tree via `x.py`) | `rust_aarch64` | `upstream/rust` |
-| `rust_src` | `rust_src` | Standard library sources (`lib/rustlib/src/rust/library`) for rust-analyzer std navigation | `rust_aarch64` | `upstream/rust` |
-| `clippy_fmt` | `clippy_fmt` | `clippy-driver`, `cargo-clippy`, `rustfmt`, `cargo-fmt` | `rust_aarch64` | `upstream/rust` |
+| `rustc` | `rustc` | `rustc`, `librustc_driver-*.so`, `libc++_shared.so`, man pages | `rust_std` | `upstream/rust` |
+| `rust_std` | `rust_std` | `rust-std-aarch64-linux-android`, target dylibs, `rust-objcopy` | — | `upstream/rust` |
+| `cargo` | `cargo` | `cargo`, `libc++_shared.so`, `etc/tls/cert.pem` | `rustc` | `upstream/rust` |
+| `rust_analyzer` | `rust_analyzer` | `rust-analyzer` LSP (built in-tree via `x.py`) | `rustc` | `upstream/rust` |
+| `rust_src` | `rust_src` | Standard library sources (`lib/rustlib/src/rust/library`) for rust-analyzer std navigation | `rust_std` | `upstream/rust` |
+| `clippy_fmt` | `clippy_fmt` | `clippy-driver`, `cargo-clippy`, `rustfmt`, `cargo-fmt` | `rustc` | `upstream/rust` |
 | `git_aarch64` | `git_aarch64` | `git`, `libexec/git-core/`, `share/git-core/templates/`, TLS libs, `etc/tls/cert.pem` | — | `upstream/git` + `zlib`/`openssl`/`curl` |
 | `shell_utils` | `shell_utils_aarch64` | Minimal GPLv2 BusyBox multi-call binary + symlink manifest + `bin/rustdroid-sh-env` | — | `upstream/busybox` |
 | `curl_aarch64` | `curl_aarch64` | `curl` CLI + `libcurl.so`/`libssl.so`/`libcrypto.so`/`libz.so` + `etc/tls/cert.pem` | — | `upstream/curl` + `zlib`/`openssl` |

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cross-compile Rust (rustc, cargo, rust-std, clippy, rustfmt, and in-tree
+# Cross-compile Rust (rustc, rust-std, cargo, clippy, rustfmt, and in-tree
 # rust-analyzer) from upstream/rust using x.py and Android NDK.
 #
 # On NixOS: x.py downloads prebuilt stage0 binaries linked against
@@ -8,7 +8,7 @@
 # `rustdroid-xpy-fhs` automatically.
 #
 # Usage:
-#   ./scripts/build_rust_toolchain.sh [--target TRIPLE] [--api-level N] [--work-dir DIR] [--output-dir DIR] [--only rust_aarch64|rust_analyzer|clippy_fmt|all]
+#   ./scripts/build_rust_toolchain.sh [--target TRIPLE] [--api-level N] [--work-dir DIR] [--output-dir DIR] [--only rustc|rust_std|cargo|clippy_fmt|rust_analyzer|rust_src|all]
 
 set -euo pipefail
 IFS=$'\n\t'
@@ -29,7 +29,7 @@ Options:
   --work-dir DIR         Working/staging directory
   --output-dir DIR       Output directory for packaged archives
   --formats LIST         Comma-separated formats (default: tar.xz)
-  --only WHAT            rust_aarch64, rust_analyzer, clippy_fmt, rust_src, or all (default: all)
+  --only WHAT            rustc, rust_std, cargo, clippy_fmt, rust_analyzer, rust_src, or all (default: all)
   --no-strip             Skip llvm-strip during ELF normalization
   --jobs N               Parallel build jobs
 EOF
@@ -141,48 +141,58 @@ for driver in "${RUST_PREFIX}"/lib/librustc_driver-*.so; do
     fi
 done
 
-# 1. Stage rust_aarch64
-if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "rust_aarch64" ]; then
-    STAGE="${WORK_DIR}/stage/rust_aarch64"
+# 1. Stage rustc (compiler binary, driver, C++ runtime)
+if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "rustc" ]; then
+    STAGE="${WORK_DIR}/stage/rustc"
     rm -rf "${STAGE}"
     mkdir -p "${STAGE}/bin" "${STAGE}/lib"
 
-    for bin in rustc cargo; do
-        [ -e "${RUST_PREFIX}/bin/${bin}" ] || die "Missing built binary: ${RUST_PREFIX}/bin/${bin}"
-        cp -a "${RUST_PREFIX}/bin/${bin}" "${STAGE}/bin/"
-    done
-
+    [ -e "${RUST_PREFIX}/bin/rustc" ] || die "Missing built binary: ${RUST_PREFIX}/bin/rustc"
+    cp -a "${RUST_PREFIX}/bin/rustc" "${STAGE}/bin/"
     cp -a "${RUST_PREFIX}/lib/librustc_driver"*.so* "${STAGE}/lib/" 2>/dev/null || true
-    cp -a "${RUST_PREFIX}/lib/libstd"*.so* "${STAGE}/lib/" 2>/dev/null || true
     cp -a "${RUST_PREFIX}/lib/libc++_shared.so" "${STAGE}/lib/" 2>/dev/null || true
-    if [ -d "${RUST_PREFIX}/lib/rustlib/${TARGET}" ]; then
-        mkdir -p "${STAGE}/lib/rustlib"
-        cp -a "${RUST_PREFIX}/lib/rustlib/${TARGET}" "${STAGE}/lib/rustlib/"
-    fi
     if [ -d "${RUST_PREFIX}/share" ]; then
         cp -a "${RUST_PREFIX}/share" "${STAGE}/"
     fi
 
-    install_cacert "${STAGE}"
     run_normalize_elf "${STAGE}"
-    package_stage "${STAGE}" "rust_aarch64"
+    package_stage "${STAGE}" "rustc"
 fi
 
-# 2. Stage rust_analyzer (built in-tree from upstream/rust)
-if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "rust_analyzer" ]; then
-    STAGE="${WORK_DIR}/stage/rust_analyzer"
+# 2. Stage rust_std (target standard library and runtimes)
+if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "rust_std" ]; then
+    STAGE="${WORK_DIR}/stage/rust_std"
+    rm -rf "${STAGE}"
+    mkdir -p "${STAGE}/lib/rustlib"
+
+    [ -d "${RUST_PREFIX}/lib/rustlib/${TARGET}" ] || die "Missing rustlib for ${TARGET} in ${RUST_PREFIX}"
+    cp -a "${RUST_PREFIX}/lib/rustlib/${TARGET}" "${STAGE}/lib/rustlib/"
+    # rust-objcopy (rustlib/<target>/bin) has RUNPATH $ORIGIN and needs the
+    # C++ runtime next to it.
+    if [ -d "${STAGE}/lib/rustlib/${TARGET}/bin" ]; then
+        cp -a "${RUST_PREFIX}/lib/libc++_shared.so" "${STAGE}/lib/rustlib/${TARGET}/bin/" 2>/dev/null || true
+    fi
+
+    run_normalize_elf "${STAGE}"
+    package_stage "${STAGE}" "rust_std"
+fi
+
+# 3. Stage cargo (package manager; CA bundle for crates.io)
+if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "cargo" ]; then
+    STAGE="${WORK_DIR}/stage/cargo"
     rm -rf "${STAGE}"
     mkdir -p "${STAGE}/bin" "${STAGE}/lib"
 
-    [ -e "${RUST_PREFIX}/bin/rust-analyzer" ] || die "Missing built binary: ${RUST_PREFIX}/bin/rust-analyzer"
-    cp -a "${RUST_PREFIX}/bin/rust-analyzer" "${STAGE}/bin/"
+    [ -e "${RUST_PREFIX}/bin/cargo" ] || die "Missing built binary: ${RUST_PREFIX}/bin/cargo"
+    cp -a "${RUST_PREFIX}/bin/cargo" "${STAGE}/bin/"
     cp -a "${RUST_PREFIX}/lib/libc++_shared.so" "${STAGE}/lib/" 2>/dev/null || true
 
+    install_cacert "${STAGE}"
     run_normalize_elf "${STAGE}"
-    package_stage "${STAGE}" "rust_analyzer"
+    package_stage "${STAGE}" "cargo"
 fi
 
-# 3. Stage clippy_fmt (requires rust_aarch64's librustc_driver-*.so)
+# 4. Stage clippy_fmt (requires rustc's librustc_driver-*.so)
 if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "clippy_fmt" ]; then
     STAGE="${WORK_DIR}/stage/clippy_fmt"
     rm -rf "${STAGE}"
@@ -197,7 +207,21 @@ if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "clippy_fmt" ]; then
     package_stage "${STAGE}" "clippy_fmt"
 fi
 
-# 4. Stage rust_src (standard library sources for rust-analyzer)
+# 5. Stage rust_analyzer (built in-tree from upstream/rust)
+if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "rust_analyzer" ]; then
+    STAGE="${WORK_DIR}/stage/rust_analyzer"
+    rm -rf "${STAGE}"
+    mkdir -p "${STAGE}/bin" "${STAGE}/lib"
+
+    [ -e "${RUST_PREFIX}/bin/rust-analyzer" ] || die "Missing built binary: ${RUST_PREFIX}/bin/rust-analyzer"
+    cp -a "${RUST_PREFIX}/bin/rust-analyzer" "${STAGE}/bin/"
+    cp -a "${RUST_PREFIX}/lib/libc++_shared.so" "${STAGE}/lib/" 2>/dev/null || true
+
+    run_normalize_elf "${STAGE}"
+    package_stage "${STAGE}" "rust_analyzer"
+fi
+
+# 6. Stage rust_src (standard library sources for rust-analyzer)
 if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "rust_src" ]; then
     STAGE="${WORK_DIR}/stage/rust_src"
     rm -rf "${STAGE}"
