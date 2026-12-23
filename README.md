@@ -149,5 +149,5 @@ readelf -h -l -d bin/clang | grep -E 'Machine|interpreter|RUNPATH|NEEDED'
 
 1. Add the submodule under `upstream/<name>` and record its release tag, regex, peeled commit SHA, and license in `versions.toml`.
 2. Add a `[components.<id>]` entry in `versions.toml` with `archive_stem`, `install_path`, `requires`, and `essential_bins`.
-3. Add `scripts/build_<name>.sh` sourcing `scripts/common.sh` (calling `sanitize_cross_env`, `parse_common_args`, `setup_ndk`, `run_normalize_elf`, `package_stage`).
+3. Add `scripts/build_<name>.sh` sourcing `scripts/common.sh` (calling `sanitize_cross_env`, `parse_common_args`, `setup_ndk`, `run_normalize_elf`, `package_stage`). Keep Android-specific source patches as unified diffs under `patches/<name>/` and apply them to the build copy (never to the submodule).
 4. Wire the component into `scripts/build_all.sh` and the matrix in `.github/workflows/build-release.yml`.
