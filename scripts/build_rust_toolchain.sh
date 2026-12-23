@@ -29,7 +29,7 @@ Options:
   --work-dir DIR         Working/staging directory
   --output-dir DIR       Output directory for packaged archives
   --formats LIST         Comma-separated formats (default: tar.xz)
-  --only WHAT            rust_aarch64, rust_analyzer, clippy_fmt, or all (default: all)
+  --only WHAT            rust_aarch64, rust_analyzer, clippy_fmt, rust_src, or all (default: all)
   --no-strip             Skip llvm-strip during ELF normalization
   --jobs N               Parallel build jobs
 EOF
@@ -195,4 +195,20 @@ if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "clippy_fmt" ]; then
 
     run_normalize_elf "${STAGE}"
     package_stage "${STAGE}" "clippy_fmt"
+fi
+
+# 4. Stage rust_src (standard library sources for rust-analyzer)
+if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "rust_src" ]; then
+    STAGE="${WORK_DIR}/stage/rust_src"
+    rm -rf "${STAGE}"
+    mkdir -p "${STAGE}/lib/rustlib/src/rust"
+
+    cp -a "${RUST_SRC}/library" "${STAGE}/lib/rustlib/src/rust/"
+    for license in LICENSE-MIT LICENSE-APACHE COPYRIGHT; do
+        if [ -f "${RUST_SRC}/${license}" ]; then
+            cp -a "${RUST_SRC}/${license}" "${STAGE}/lib/rustlib/src/rust/"
+        fi
+    done
+
+    package_stage "${STAGE}" "rust_src"
 fi

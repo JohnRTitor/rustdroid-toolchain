@@ -133,6 +133,15 @@ requires = ["rust_aarch64"]
 description = "rust-analyzer language server built in-tree from upstream/rust."
 essential_bins = ["bin/rust-analyzer"]
 
+[components.rust_src]
+archive_stem = "rust_src"
+name = "Rust Standard Library Sources"
+version_source = "rust"
+install_path = ""
+requires = ["rust_aarch64"]
+description = "Standard library sources (library/) for rust-analyzer std navigation."
+essential_bins = ["lib/rustlib/src/rust/library/std/src/lib.rs"]
+
 [components.clippy_fmt]
 archive_stem = "clippy_fmt"
 name = "Clippy & rustfmt (aarch64-android)"

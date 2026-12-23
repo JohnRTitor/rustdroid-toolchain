@@ -34,7 +34,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/common.sh
 source "${SCRIPT_DIR}/common.sh"
 
-DEFAULT_COMPONENTS="clang_toolchain,linker_tools,rust_aarch64,rust_analyzer,clippy_fmt,git_aarch64,shell_utils,curl_aarch64"
+DEFAULT_COMPONENTS="clang_toolchain,linker_tools,rust_aarch64,rust_analyzer,clippy_fmt,rust_src,git_aarch64,shell_utils,curl_aarch64"
 COMPONENTS="${COMPONENTS:-${DEFAULT_COMPONENTS}}"
 VERSION="${VERSION:-$(read_version_toml toolchain.version)}"
 TAG="${TAG:-$(read_version_toml toolchain.tag_prefix)${VERSION}}"
@@ -159,7 +159,7 @@ do_fetch() {
 
 do_build() {
     IFS=',' read -r -a comp_list <<< "${COMPONENTS}"
-    local want_clang=0 want_linker=0 want_rust=0 want_ra=0 want_clippy=0 want_git=0 want_shell=0 want_curl=0
+    local want_clang=0 want_linker=0 want_rust=0 want_ra=0 want_clippy=0 want_rust_src=0 want_git=0 want_shell=0 want_curl=0
     for c in "${comp_list[@]}"; do
         case "${c// /}" in
             clang_toolchain) want_clang=1 ;;
@@ -167,10 +167,11 @@ do_build() {
             rust_aarch64)    want_rust=1 ;;
             rust_analyzer)   want_ra=1 ;;
             clippy_fmt)      want_clippy=1 ;;
+            rust_src)        want_rust_src=1 ;;
             git_aarch64)     want_git=1 ;;
             shell_utils)     want_shell=1 ;;
             curl_aarch64)    want_curl=1 ;;
-            all)             want_clang=1; want_linker=1; want_rust=1; want_ra=1; want_clippy=1; want_git=1; want_shell=1; want_curl=1 ;;
+            all)             want_clang=1; want_linker=1; want_rust=1; want_ra=1; want_clippy=1; want_rust_src=1; want_git=1; want_shell=1; want_curl=1 ;;
             "") ;;
             *) die "Unknown component id: ${c}" ;;
         esac
@@ -185,13 +186,14 @@ do_build() {
         "${SCRIPT_DIR}/build_linker_tools.sh" "${COMMON_FLAGS[@]}"
     fi
 
-    if [ "${want_rust}" = "1" ] || [ "${want_ra}" = "1" ] || [ "${want_clippy}" = "1" ]; then
-        if [ "${want_rust}" = "1" ] && [ "${want_ra}" = "1" ] && [ "${want_clippy}" = "1" ]; then
+    if [ "${want_rust}" = "1" ] || [ "${want_ra}" = "1" ] || [ "${want_clippy}" = "1" ] || [ "${want_rust_src}" = "1" ]; then
+        if [ "${want_rust}" = "1" ] && [ "${want_ra}" = "1" ] && [ "${want_clippy}" = "1" ] && [ "${want_rust_src}" = "1" ]; then
             "${SCRIPT_DIR}/build_rust_toolchain.sh" "${COMMON_FLAGS[@]}" --only all
         else
-            [ "${want_rust}" = "1" ]   && "${SCRIPT_DIR}/build_rust.sh" "${COMMON_FLAGS[@]}"
-            [ "${want_ra}" = "1" ]     && "${SCRIPT_DIR}/build_rust_analyzer.sh" "${COMMON_FLAGS[@]}"
-            [ "${want_clippy}" = "1" ] && "${SCRIPT_DIR}/build_clippy_fmt.sh" "${COMMON_FLAGS[@]}"
+            [ "${want_rust}" = "1" ]     && "${SCRIPT_DIR}/build_rust.sh" "${COMMON_FLAGS[@]}"
+            [ "${want_ra}" = "1" ]       && "${SCRIPT_DIR}/build_rust_analyzer.sh" "${COMMON_FLAGS[@]}"
+            [ "${want_clippy}" = "1" ]   && "${SCRIPT_DIR}/build_clippy_fmt.sh" "${COMMON_FLAGS[@]}"
+            [ "${want_rust_src}" = "1" ] && "${SCRIPT_DIR}/build_rust_toolchain.sh" "${COMMON_FLAGS[@]}" --only rust_src
         fi
     fi
 
