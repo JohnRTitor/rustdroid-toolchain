@@ -433,7 +433,8 @@ jobs:
           PRERELEASE: ${{ needs.unit-tests.outputs.prerelease }}
         run: |
           set -euo pipefail
-          flags=(--target "${GITHUB_SHA}" --title "RustDroid Toolchain ${VERSION}" --notes-file "${RELEASE_DIR}/RELEASE_NOTES.md")
+          # No checkout in this job, so gh cannot infer the repository from git.
+          flags=(--repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --title "RustDroid Toolchain ${VERSION}" --notes-file "${RELEASE_DIR}/RELEASE_NOTES.md")
           if [ "${PRERELEASE}" = "true" ]; then
             flags+=(--prerelease)
           fi
