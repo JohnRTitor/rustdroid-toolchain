@@ -78,7 +78,7 @@ The `bin/rustdroid-sh-env` wrapper in `shell_utils_aarch64` sets these automatic
 ./scripts/build_all.sh fetch
 
 # 3. Build everything (or pass --components git_aarch64,shell_utils,curl_aarch64)
-./scripts/build_all.sh all --version 0.1.0 --jobs "$(nproc)"
+./scripts/build_all.sh all --version 0.2.0 --jobs "$(nproc)"
 ```
 
 Every component script (`scripts/build_<component>.sh`) accepts `--target`, `--api-level`, `--work-dir`, `--output-dir`, `--formats`, and `--jobs`.
