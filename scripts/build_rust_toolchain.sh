@@ -130,6 +130,17 @@ if [ ! -x "${RUST_PREFIX}/bin/rustc" ] || [ ! -x "${RUST_PREFIX}/bin/cargo" ]; t
     log_ok "Rust toolchain installed into ${RUST_PREFIX}"
 fi
 
+# rustc_llvm links "-lstdc++" for Android, but Bionic only ships libc++ (the
+# NDK's libstdc++.so is a stub whose SONAME gets recorded as NEEDED and cannot
+# be resolved on-device). Retarget it to the libc++_shared.so we ship.
+for driver in "${RUST_PREFIX}"/lib/librustc_driver-*.so; do
+    [ -e "${driver}" ] || continue
+    if "${NDK_READELF}" -d "${driver}" | grep -q 'NEEDED.*libstdc++\.so'; then
+        patchelf --replace-needed libstdc++.so libc++_shared.so "${driver}"
+        log_info "Retargeted libstdc++.so -> libc++_shared.so in $(basename "${driver}")"
+    fi
+done
+
 # 1. Stage rust_aarch64
 if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "rust_aarch64" ]; then
     STAGE="${WORK_DIR}/stage/rust_aarch64"

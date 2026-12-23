@@ -19,7 +19,7 @@ Every archive is rooted at the toolchain prefix (`bin/`, `lib/`, `share/`, `libe
 | `clang_toolchain` | `clang_toolchain_aarch64` | `clang`, `clang++`, `cc`, `c++`, `llvm-*`, `libLLVM.so`, `libc++_shared.so`, resource headers, Android sysroot + compiler-rt runtime, `etc/tls/cert.pem` | — | `upstream/llvm-project` |
 | `linker_tools` | `linker_tools` | `lld`, `ld.lld`, `llvm-ar`, `llvm-objcopy`, `llvm-strip`, `llvm-ranlib`, etc. | `clang_toolchain` | `upstream/llvm-project` |
 | `rust_aarch64` | `rust_aarch64` | `rustc`, `cargo`, `rust-std-aarch64-linux-android`, `librustc_driver-*.so`, target dylibs | — | `upstream/rust` |
-| `rust_analyzer` | `rust_analyzer` | `rust-analyzer` LSP (built in-tree via `x.py`) | — | `upstream/rust` |
+| `rust_analyzer` | `rust_analyzer` | `rust-analyzer` LSP (built in-tree via `x.py`) | `rust_aarch64` | `upstream/rust` |
 | `clippy_fmt` | `clippy_fmt` | `clippy-driver`, `cargo-clippy`, `rustfmt`, `cargo-fmt` | `rust_aarch64` | `upstream/rust` |
 | `git_aarch64` | `git_aarch64` | `git`, `libexec/git-core/`, `share/git-core/templates/`, TLS libs, `etc/tls/cert.pem` | — | `upstream/git` + `zlib`/`openssl`/`curl` |
 | `shell_utils` | `shell_utils_aarch64` | Minimal GPLv2 BusyBox multi-call binary + symlink manifest + `bin/rustdroid-sh-env` | — | `upstream/busybox` |

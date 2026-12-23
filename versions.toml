@@ -129,7 +129,7 @@ archive_stem = "rust_analyzer"
 name = "rust-analyzer LSP (aarch64-android)"
 version_source = "rust"
 install_path = ""
-requires = []
+requires = ["rust_aarch64"]
 description = "rust-analyzer language server built in-tree from upstream/rust."
 essential_bins = ["bin/rust-analyzer"]
 
