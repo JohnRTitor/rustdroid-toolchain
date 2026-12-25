@@ -36,9 +36,9 @@ components = ["clang_toolchain", "linker_tools"]
 [submodules.rust]
 path = "upstream/rust"
 url = "https://github.com/rust-lang/rust.git"
-tag = "1.100.1"
-version = "1.100.1"
-commit = "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"
+tag = "1.101.0"
+version = "1.101.0"
+commit = "4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25"
 tag_regex = '^(\d+)\.(\d+)\.(\d+)$'
 license = "MIT OR Apache-2.0"
 components = ["rust_aarch64", "rust_analyzer", "clippy_fmt"]
