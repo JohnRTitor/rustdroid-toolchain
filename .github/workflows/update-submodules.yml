@@ -66,6 +66,8 @@ jobs:
     name: Validate updated toolchain pins
     needs: check-updates
     if: needs.check-updates.outputs.has_updates == 'true'
+    permissions:
+      contents: write # required because build-release.yml's publish job requests it
     uses: ./.github/workflows/build-release.yml
     with:
       publish: false
