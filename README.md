@@ -107,6 +107,8 @@ Each GitHub Release is tagged at `${GITHUB_SHA}` and uploads:
 
 Only clean `MAJOR.MINOR.PATCH` tags (`toolchain-v1.2.3`) publish as latest; dev/RC/nightly versions publish with `--prerelease`.
 
+See [`docs/RELEASE_CONTRACT.md`](docs/RELEASE_CONTRACT.md) for the consumer-facing release/manifest contract used by the RustDroid app.
+
 ---
 
 ## CI/CD Workflows

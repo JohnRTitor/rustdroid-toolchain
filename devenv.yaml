@@ -2,6 +2,11 @@
 inputs:
   nixpkgs:
     url: https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst
+  rust-overlay:
+    url: github:oxalica/rust-overlay
+    inputs:
+      nixpkgs:
+        follows: nixpkgs
 
 # Required for Android SDK/NDK packages.
 allow_unfree: true
