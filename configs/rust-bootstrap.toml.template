@@ -1,6 +1,6 @@
 # Template for upstream/rust bootstrap.toml (x.py) when cross-compiling
-# rustc, cargo, rust-std, clippy, rustfmt, and in-tree rust-analyzer for
-# aarch64-linux-android (API 24+).
+# Cross-compile rustc, rustdoc, cargo, rust-std, clippy, rustfmt, in-tree
+# rust-analyzer, and rust-analyzer-proc-macro-srv for aarch64-linux-android (API 24+).
 #
 # Placeholders substituted by scripts/build_rust_toolchain.sh:
 #   @TARGET@          -> aarch64-linux-android
@@ -32,7 +32,7 @@ target = ["@TARGET@"]
 docs = false
 compiler-docs = false
 extended = true
-tools = ["cargo", "clippy", "rustfmt", "rust-analyzer"]
+tools = ["cargo", "clippy", "rustdoc", "rustfmt", "rust-analyzer", "rust-analyzer-proc-macro-srv"]
 sanitizers = false
 profiler = false
 vendor = false

@@ -121,8 +121,8 @@ name = "Rust Compiler (aarch64-android)"
 version_source = "rust"
 install_path = ""
 requires = ["rust_std"]
-description = "rustc, librustc_driver-*.so, libc++_shared.so, man pages, and docs."
-essential_bins = ["bin/rustc"]
+description = "rustc, rustdoc, librustc_driver-*.so, libc++_shared.so, debugger scripts, target spec schema, man pages, and docs."
+essential_bins = ["bin/rustc", "bin/rustdoc"]
 
 [components.rust_std]
 archive_stem = "rust_std"
@@ -148,8 +148,8 @@ name = "rust-analyzer LSP (aarch64-android)"
 version_source = "rust"
 install_path = ""
 requires = ["rustc"]
-description = "rust-analyzer language server built in-tree from upstream/rust."
-essential_bins = ["bin/rust-analyzer"]
+description = "rust-analyzer language server and proc-macro server (libexec/rust-analyzer-proc-macro-srv) built in-tree from upstream/rust."
+essential_bins = ["bin/rust-analyzer", "libexec/rust-analyzer-proc-macro-srv"]
 
 [components.rust_src]
 archive_stem = "rust_src"

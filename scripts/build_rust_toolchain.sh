@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Cross-compile Rust (rustc, rust-std, cargo, clippy, rustfmt, and in-tree
-# rust-analyzer) from upstream/rust using x.py and Android NDK.
+# Cross-compile Rust (rustc, rustdoc, rust-std, cargo, clippy, rustfmt, in-tree
+# rust-analyzer, and rust-analyzer-proc-macro-srv) from upstream/rust using
+# x.py and Android NDK.
 #
 # On NixOS: x.py downloads prebuilt stage0 binaries linked against
 # /lib64/ld-linux-x86-64.so.2. If `rustdroid-xpy-fhs` (from devenv.nix) is on
@@ -110,8 +111,12 @@ export BOOTSTRAP_CONFIG="${BOOTSTRAP_TOML}"
 export CARGO_HOME="${WORK_DIR}/rust/cargo-home"
 mkdir -p "${CARGO_HOME}"
 
-if [ ! -x "${RUST_PREFIX}/bin/rustc" ] || [ ! -x "${RUST_PREFIX}/bin/cargo" ]; then
-    log_info "Running x.py install (rustc, cargo, rust-std, clippy, rustfmt, rust-analyzer) ..."
+if [ ! -x "${RUST_PREFIX}/bin/rustc" ] \
+    || [ ! -x "${RUST_PREFIX}/bin/cargo" ] \
+    || [ ! -x "${RUST_PREFIX}/bin/rustdoc" ] \
+    || [ ! -x "${RUST_PREFIX}/bin/rust-analyzer" ] \
+    || [ ! -x "${RUST_PREFIX}/libexec/rust-analyzer-proc-macro-srv" ]; then
+    log_info "Running x.py install (rustc, rustdoc, cargo, rust-std, clippy, rustfmt, rust-analyzer, rust-analyzer-proc-macro-srv) ..."
     (
         cd "${RUST_BUILD_DIR}"
         python3 "${RUST_SRC}/x.py" install \
@@ -133,24 +138,37 @@ fi
 # rustc_llvm links "-lstdc++" for Android, but Bionic only ships libc++ (the
 # NDK's libstdc++.so is a stub whose SONAME gets recorded as NEEDED and cannot
 # be resolved on-device). Retarget it to the libc++_shared.so we ship.
-for driver in "${RUST_PREFIX}"/lib/librustc_driver-*.so; do
-    [ -e "${driver}" ] || continue
-    if "${NDK_READELF}" -d "${driver}" | grep -q 'NEEDED.*libstdc++\.so'; then
-        patchelf --replace-needed libstdc++.so libc++_shared.so "${driver}"
-        log_info "Retargeted libstdc++.so -> libc++_shared.so in $(basename "${driver}")"
+for elf in \
+    "${RUST_PREFIX}"/lib/librustc_driver-*.so \
+    "${RUST_PREFIX}"/libexec/rust-analyzer-proc-macro-srv \
+    "${RUST_PREFIX}"/bin/rustdoc; do
+    [ -e "${elf}" ] || continue
+    if "${NDK_READELF}" -d "${elf}" | grep -q 'NEEDED.*libstdc++\.so'; then
+        patchelf --replace-needed libstdc++.so libc++_shared.so "${elf}"
+        log_info "Retargeted libstdc++.so -> libc++_shared.so in $(basename "${elf}")"
     fi
 done
 
-# 1. Stage rustc (compiler binary, driver, C++ runtime)
+# 1. Stage rustc (compiler binary, rustdoc, driver, C++ runtime, debugger scripts)
 if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "rustc" ]; then
     STAGE="${WORK_DIR}/stage/rustc"
     rm -rf "${STAGE}"
     mkdir -p "${STAGE}/bin" "${STAGE}/lib"
 
     [ -e "${RUST_PREFIX}/bin/rustc" ] || die "Missing built binary: ${RUST_PREFIX}/bin/rustc"
+    [ -e "${RUST_PREFIX}/bin/rustdoc" ] || die "Missing built binary: ${RUST_PREFIX}/bin/rustdoc"
     cp -a "${RUST_PREFIX}/bin/rustc" "${STAGE}/bin/"
+    cp -a "${RUST_PREFIX}/bin/rustdoc" "${STAGE}/bin/"
     cp -a "${RUST_PREFIX}/lib/librustc_driver"*.so* "${STAGE}/lib/" 2>/dev/null || true
     cp -a "${RUST_PREFIX}/lib/libc++_shared.so" "${STAGE}/lib/" 2>/dev/null || true
+    if [ -d "${RUST_PREFIX}/lib/rustlib/etc" ]; then
+        mkdir -p "${STAGE}/lib/rustlib"
+        cp -a "${RUST_PREFIX}/lib/rustlib/etc" "${STAGE}/lib/rustlib/"
+    fi
+    if [ -f "${RUST_PREFIX}/etc/target-spec-json-schema.json" ]; then
+        mkdir -p "${STAGE}/etc"
+        cp -a "${RUST_PREFIX}/etc/target-spec-json-schema.json" "${STAGE}/etc/"
+    fi
     if [ -d "${RUST_PREFIX}/share" ]; then
         cp -a "${RUST_PREFIX}/share" "${STAGE}/"
     fi
@@ -186,6 +204,10 @@ if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "cargo" ]; then
     [ -e "${RUST_PREFIX}/bin/cargo" ] || die "Missing built binary: ${RUST_PREFIX}/bin/cargo"
     cp -a "${RUST_PREFIX}/bin/cargo" "${STAGE}/bin/"
     cp -a "${RUST_PREFIX}/lib/libc++_shared.so" "${STAGE}/lib/" 2>/dev/null || true
+    if [ -f "${RUST_PREFIX}/etc/bash_completion.d/cargo" ]; then
+        mkdir -p "${STAGE}/etc/bash_completion.d"
+        cp -a "${RUST_PREFIX}/etc/bash_completion.d/cargo" "${STAGE}/etc/bash_completion.d/"
+    fi
 
     install_cacert "${STAGE}"
     run_normalize_elf "${STAGE}"
@@ -207,14 +229,16 @@ if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "clippy_fmt" ]; then
     package_stage "${STAGE}" "clippy_fmt"
 fi
 
-# 5. Stage rust_analyzer (built in-tree from upstream/rust)
+# 5. Stage rust_analyzer (built in-tree from upstream/rust, incl. proc-macro server)
 if [ "${ONLY}" = "all" ] || [ "${ONLY}" = "rust_analyzer" ]; then
     STAGE="${WORK_DIR}/stage/rust_analyzer"
     rm -rf "${STAGE}"
-    mkdir -p "${STAGE}/bin" "${STAGE}/lib"
+    mkdir -p "${STAGE}/bin" "${STAGE}/lib" "${STAGE}/libexec"
 
     [ -e "${RUST_PREFIX}/bin/rust-analyzer" ] || die "Missing built binary: ${RUST_PREFIX}/bin/rust-analyzer"
+    [ -e "${RUST_PREFIX}/libexec/rust-analyzer-proc-macro-srv" ] || die "Missing built binary: ${RUST_PREFIX}/libexec/rust-analyzer-proc-macro-srv"
     cp -a "${RUST_PREFIX}/bin/rust-analyzer" "${STAGE}/bin/"
+    cp -a "${RUST_PREFIX}/libexec/rust-analyzer-proc-macro-srv" "${STAGE}/libexec/"
     cp -a "${RUST_PREFIX}/lib/libc++_shared.so" "${STAGE}/lib/" 2>/dev/null || true
 
     run_normalize_elf "${STAGE}"
